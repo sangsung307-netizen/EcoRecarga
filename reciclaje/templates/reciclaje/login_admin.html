@@ -90,6 +90,14 @@
             <p class="panel-subtitle mb-0">Acceso exclusivo para gestión y control</p>
         </div>
 
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-warning py-2 text-center small" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
         <!-- Formulario Django -->
         <form method="POST">
             {% csrf_token %}

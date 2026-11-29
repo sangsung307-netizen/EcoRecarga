@@ -102,28 +102,44 @@
             <p class="register-subtitle mb-0">Únete a EcoRecarga y comienza a ganar</p>
         </div>
 
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-warning py-2 text-center small" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Formulario -->
         <!-- Formulario -->
         <form method="POST">
             {% csrf_token %}
-            
+
             <div class="mb-3">
                 <label class="form-label form-label-custom">Nombre Completo</label>
-                <input type="text" name="nombre" required 
-                    class="form-control form-control-custom" 
+                <input type="text" name="nombre" required
+                    class="form-control form-control-custom"
                     placeholder="Tu nombre">
             </div>
 
             <div class="mb-3">
+                <label class="form-label form-label-custom">Número de DUI (Opcional si eres menor de edad)</label>
+                <input type="text" name="dui" maxlength="15"
+                    class="form-control form-control-custom"
+                    placeholder="00000000-0">
+            </div>
+
+            <div class="mb-3">
                 <label class="form-label form-label-custom">Correo Electrónico</label>
-                <input type="email" name="email" required 
-                    class="form-control form-control-custom" 
+                <input type="email" name="email" required
+                    class="form-control form-control-custom"
                     placeholder="tucorreo@ejemplo.com">
             </div>
 
             <div class="mb-4">
                 <label class="form-label form-label-custom">Contraseña</label>
-                <input type="password" name="password" required 
-                    class="form-control form-control-custom" 
+                <input type="password" name="password" required
+                    class="form-control form-control-custom"
                     placeholder="••••••••">
             </div>
 

@@ -102,12 +102,20 @@
             <p class="portal-subtitle mb-0">Ingresa para ver tus puntos y reciclajes</p>
         </div>
 
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-danger py-2 text-center small" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
         <!-- Formulario Django -->
         <form method="POST">
             {% csrf_token %}
             
             <div class="mb-3">
-                <label class="form-label form-label-custom">Correo Electrónico</label>
+                <label class="form-label form-label-custom"> Correo Electrónico</label>
                 <input type="text" name="username" required 
                     class="form-control form-control-custom" 
                     placeholder="tucorreo@ejemplo.com">
