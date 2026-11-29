@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Administrador - EcoRecarga</title>
+    <title>Panel de Administración - EcoRecarga</title>
     <style>
         * {
             box-sizing: border-box;
@@ -25,7 +25,7 @@
             border: 1px solid #D5DDD0;
             border-radius: 8px;
             width: 100%;
-            max-width: 820px;
+            max-width: 850px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
             overflow: hidden;
         }
@@ -235,7 +235,7 @@
         .tabla-datos {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.86rem;
+            font-size: 0.85rem;
             margin-bottom: 22px;
         }
         .tabla-datos th {
@@ -256,20 +256,35 @@
 <body>
 
     <div class="container">
-        <!-- Cabecera con Usuario Admin Activo y Cerrar Sesión -->
+        <!-- Cabecera con Rol Activo y Cerrar Sesión -->
         <div class="header">
-            <h1>PANEL DE ADMINISTRADOR - EcoRecarga</h1>
+            <h1>
+                {% if es_superadmin %}
+                    PANEL DE ADMINISTRADOR - EcoRecarga
+                {% else %}
+                    PUNTO DE RECEPCIÓN (ENCARGADO) - EcoRecarga
+                {% endif %}
+            </h1>
             <div class="header-right">
-                <span class="admin-badge">👤 Admin: <strong>{{ request.user.username }}</strong></span>
+                <span class="admin-badge">
+                    {% if es_superadmin %}
+                        🛡️ Admin General: <strong>{{ request.user.username }}</strong>
+                    {% else %}
+                        🏪 Encargado Local: <strong>{{ request.user.username }}</strong>
+                    {% endif %}
+                </span>
                 <a href="{% url 'cerrar_sesion' %}" class="btn-logout">Cerrar sesión →</a>
             </div>
         </div>
 
-        <!-- Botones de Navegación -->
+        <!-- Botones de Navegación según Permisos -->
         <div class="nav-buttons">
             <button type="button" class="btn-nav {% if tab_activa == 'entrega' %}active{% endif %}" onclick="cambiarTab('tab-entrega', this)">➕ Registrar Entrega</button>
-            <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Gestionar Puntos</button>
-            <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Consulta</button>
+            {% if es_superadmin %}
+                <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Gestionar Puntos</button>
+                <button type="button" class="btn-nav {% if tab_activa == 'operadores' %}active{% endif %}" onclick="cambiarTab('tab-operadores', this)">🧑‍💼 Encargados de Local</button>
+                <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Consulta</button>
+            {% endif %}
         </div>
 
         <div class="form-content">
@@ -279,7 +294,7 @@
                 {% endfor %}
             {% endif %}
 
-            <!-- PESTAÑA 1: REGISTRAR ENTREGA -->
+            <!-- PESTAÑA 1: REGISTRAR ENTREGA (Disponible para Admin General y Encargados de Local) -->
             <div id="tab-entrega" class="tab-panel {% if tab_activa == 'entrega' %}active{% endif %}">
                 <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
 
@@ -346,8 +361,42 @@
 
                     <button type="submit" class="btn-submit">💾 Guardar y Acreditar Puntos</button>
                 </form>
+
+                {% if not es_superadmin %}
+                    <hr class="divider">
+                    <div class="form-title">TUS ÚLTIMAS ENTREGAS REGISTRADAS:</div>
+                    <table class="tabla-datos">
+                        <thead>
+                            <tr>
+                                <th>Ciudadano</th>
+                                <th>Punto</th>
+                                <th>Material</th>
+                                <th>Peso</th>
+                                <th>Puntos</th>
+                                <th>Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reg in mis_pesajes %}
+                                <tr>
+                                    <td>{{ reg.ciudadano.nombre }}</td>
+                                    <td>{{ reg.punto_acopio.nombre|default:"—" }}</td>
+                                    <td>{{ reg.material.nombre }}</td>
+                                    <td>{{ reg.peso_kg }} kg</td>
+                                    <td style="color:#4A7C59; font-weight:bold;">+{{ reg.puntos_otorgados }}</td>
+                                    <td>{{ reg.fecha|date:"d/m/Y H:i" }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="6">Aún no has registrado pesajes con tu usuario.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
             </div>
 
+            {% if es_superadmin %}
             <!-- PESTAÑA 2: GESTIONAR PUNTOS DE ACOPIO -->
             <div id="tab-puntos" class="tab-panel {% if tab_activa == 'puntos' %}active{% endif %}">
                 <div class="form-title">AGREGAR NUEVO PUNTO DE ACOPIO:</div>
@@ -408,7 +457,63 @@
                 {% endfor %}
             </div>
 
-            <!-- PESTAÑA 3: REPORTES Y CONSULTA DE CIUDADANOS -->
+            <!-- PESTAÑA 3: ENCARGADOS DE LOCAL (OPERADORES) -->
+            <div id="tab-operadores" class="tab-panel {% if tab_activa == 'operadores' %}active{% endif %}">
+                <div class="form-title">CREAR ENCARGADO DE PUNTO DE ACOPIO:</div>
+                <p style="font-size:0.86rem; color:#5C6B56; margin-bottom:16px;">
+                    Los encargados de local solo pueden registrar pesajes y acreditar puntos (sin acceso a borrar sedes ni ver reportes globales).
+                </p>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="crear_operador">
+
+                    <div class="form-group">
+                        <label for="nombre_operador">Nombre del Encargado:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="nombre_operador" name="nombre_operador" class="form-control" placeholder="Ej. Carlos Mendoza" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="usuario_operador">Usuario de Acceso:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="usuario_operador" name="usuario_operador" class="form-control" placeholder="Ej. local_ugb" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password_operador">Contraseña:</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="password_operador" name="password_operador" class="form-control" placeholder="Contraseña de acceso" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-submit">🧑‍💼 Registrar Encargado de Local</button>
+                </form>
+
+                <hr class="divider">
+                <div class="form-title">ENCARGADOS DE LOCAL ACTIVOS ({{ operadores|length }}):</div>
+
+                {% for op in operadores %}
+                    <div class="punto-item">
+                        <div>
+                            <strong>{{ op.first_name|default:op.username }}</strong> — <small>Usuario: <code>{{ op.username }}</code></small><br>
+                            <small style="color:#5C6B56;">Rol: Operador de Punto de Acopio (Solo registro de pesajes)</small>
+                        </div>
+                        <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar este encargado de local?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="eliminar_operador">
+                            <input type="hidden" name="operador_id" value="{{ op.id }}">
+                            <button type="submit" class="btn-del">Eliminar</button>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p style="font-size:0.9rem; color:#5C6B56;">Aún no hay encargados de local registrados.</p>
+                {% endfor %}
+            </div>
+
+            <!-- PESTAÑA 4: REPORTES Y CONSULTA DE CIUDADANOS -->
             <div id="tab-reportes" class="tab-panel {% if tab_activa == 'reportes' %}active{% endif %}">
                 <div class="form-title">RESUMEN GENERAL DEL SISTEMA:</div>
 
@@ -460,7 +565,7 @@
                     </tbody>
                 </table>
 
-                <div class="form-title">ÚLTIMOS PESAJES REGISTRADOS:</div>
+                <div class="form-title">ÚLTIMOS PESAJES REGISTRADOS (AUDITORÍA):</div>
                 <table class="tabla-datos">
                     <thead>
                         <tr>
@@ -469,6 +574,7 @@
                             <th>Material</th>
                             <th>Peso</th>
                             <th>Puntos</th>
+                            <th>Registrado por</th>
                             <th>Fecha</th>
                         </tr>
                     </thead>
@@ -480,11 +586,12 @@
                                 <td>{{ reg.material.nombre }}</td>
                                 <td>{{ reg.peso_kg }} kg</td>
                                 <td style="color:#4A7C59; font-weight:bold;">+{{ reg.puntos_otorgados }}</td>
+                                <td><strong>{{ reg.registrado_por.username|default:"Sistema" }}</strong></td>
                                 <td>{{ reg.fecha|date:"d/m/Y H:i" }}</td>
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="6">Aún no hay pesajes registrados.</td>
+                                <td colspan="7">Aún no hay pesajes registrados.</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -516,6 +623,7 @@
                     </tbody>
                 </table>
             </div>
+            {% endif %}
         </div>
     </div>
 

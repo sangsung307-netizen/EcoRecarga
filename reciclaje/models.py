@@ -33,11 +33,12 @@ class Material(models.Model):
         return f"{self.nombre} ({self.puntos_por_kg} pts/kg)"
 
 
-# 4. Tabla del registro de pesaje
+# 4. Tabla del registro de pesaje con auditoría de quién acreditó los puntos
 class RegistroReciclaje(models.Model):
     ciudadano = models.ForeignKey(Ciudadano, on_delete=models.CASCADE)
     punto_acopio = models.ForeignKey(PuntoAcopio, on_delete=models.SET_NULL, null=True, blank=True)
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
+    registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     peso_kg = models.DecimalField(max_digits=5, decimal_places=2)
     puntos_otorgados = models.IntegerField()
     fecha = models.DateTimeField(auto_now_add=True)
