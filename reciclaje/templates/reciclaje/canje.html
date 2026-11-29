@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EcoRecarga - Canje de Recompensas</title>
-    <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         body {
@@ -68,93 +67,72 @@
 </head>
 <body>
 
-    <div class="container mt-5" style="max-width: 650px;">
-        
-        <!-- Encabezado con Puntos del Usuario -->
-        <div class="header-card d-flex justify-content-between align-items-center mb-4">
-            <h5 class="m-0">🎁 CANJE DE RECOMPENSAS</h5>
-            <span class="puntos-badge">⭐ TUS PUNTOS: <span id="user-points">{{ puntos_usuario|default:"450" }}</span> pts</span>
+    <div class="container mt-5 mb-5" style="max-width: 650px;">
+
+        <div class="mb-3">
+            <a href="{% url 'vista_ciudadano' %}" class="text-decoration-none fw-semibold" style="color: #4A7C59;">
+                ← Volver al Panel Ciudadano
+            </a>
         </div>
 
-        <!-- Contenedor de la lista de recompensas -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Encabezado con Puntos Reales del Usuario -->
+        <div class="header-card d-flex justify-content-between align-items-center mb-4">
+            <h5 class="m-0">🎁 CANJE DE RECOMPENSAS</h5>
+            <span class="puntos-badge">⭐ TUS PUNTOS: <span id="user-points">{{ ciudadano.puntos_acumulados }}</span> pts</span>
+        </div>
+
+        <!-- Catálogo desde la Base de Datos -->
         <div id="rewards-list">
-            
-            <!-- Si Django envía las recompensas desde la base de datos -->
-            {% if recompensas %}
-                {% for recompensa in recompensas %}
-                <div class="reward-card">
-                    <div class="reward-title mb-2">{{ recompensa.nombre }}</div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="texto-estado">Costo: {{ recompensa.costo }} pts —> </span>
-                            {% if puntos_usuario >= recompensa.costo %}
-                                <span class="text-success fw-bold" style="font-size: 0.9rem;">(Disponible)</span>
-                            {% else %}
-                                <span class="texto-estado">(Faltan {{ recompensa.costo|add:"-450" }} pts)</span>
-                            {% endif %}
-                        </div>
-                        
-                        {% if puntos_usuario >= recompensa.costo %}
-                            <button class="btn btn-canjear" onclick="realizarCanje('{{ recompensa.id }}', '{{ recompensa.nombre }}', {{ recompensa.costo }})">¡Canjear!</button>
+            {% for recompensa in recompensas %}
+            <div class="reward-card">
+                <div class="reward-title mb-2">{{ recompensa.nombre }}</div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="texto-estado">Costo: {{ recompensa.costo_puntos }} pts —> </span>
+                        {% if recompensa.puede_canjear %}
+                            <span class="text-success fw-bold" style="font-size: 0.9rem;">(Disponible)</span>
                         {% else %}
-                            <button class="btn btn-bloqueado" disabled>Bloqueado</button>
+                            <span class="texto-estado">(Faltan {{ recompensa.puntos_faltantes }} pts)</span>
                         {% endif %}
                     </div>
-                </div>
-                {% endfor %}
 
-            <!-- Si aún no hay recompensas en Django (Estructura visual estática de prueba) -->
-            {% else %}
-                <div class="reward-card">
-                    <div class="reward-title mb-2">☕ Café gratis en cafetería local</div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="texto-estado">Costo: 300 pts —> </span>
-                            <span class="text-success fw-bold" style="font-size: 0.9rem;">(Disponible)</span>
-                        </div>
-                        <button class="btn btn-canjear" onclick="realizarCanje(1, 'Café gratis', 300)">¡Canjear!</button>
-                    </div>
-                </div>
-
-                <div class="reward-card">
-                    <div class="reward-title mb-2">🛍️ 20% de descuento en eco-tienda</div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="texto-estado">Costo: 500 pts —> </span>
-                            <span class="texto-estado">(Faltan 50 pts)</span>
-                        </div>
+                    {% if recompensa.puede_canjear %}
+                        <form method="POST" action="{% url 'canje_recompensas' %}" style="margin: 0;"
+                              onsubmit="return confirm('¿Confirmas el canje de {{ recompensa.nombre }} por {{ recompensa.costo_puntos }} puntos?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="recompensa_id" value="{{ recompensa.id }}">
+                            <button type="submit" class="btn btn-canjear">¡Canjear!</button>
+                        </form>
+                    {% else %}
                         <button class="btn btn-bloqueado" disabled>Bloqueado</button>
-                    </div>
+                    {% endif %}
                 </div>
+            </div>
+            {% endfor %}
+        </div>
 
-                <div class="reward-card">
-                    <div class="reward-title mb-2">🚌 Pasaje de autobús gratis</div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="texto-estado">Costo: 400 pts —> </span>
-                            <span class="text-success fw-bold" style="font-size: 0.9rem;">(Disponible)</span>
-                        </div>
-                        <button class="btn btn-canjear" onclick="realizarCanje(3, 'Pasaje de autobús', 400)">¡Canjear!</button>
-                    </div>
+        <!-- Historial de Canjes Realizados -->
+        <div class="reward-card mt-4">
+            <div class="reward-title mb-2" style="color: #4A7C59;">🧾 TUS CANJES REALIZADOS</div>
+            {% for canje in historial_canjes %}
+                <div class="d-flex justify-content-between border-bottom py-2" style="font-size: 0.92rem;">
+                    <span>{{ canje.recompensa.nombre }}</span>
+                    <span class="texto-estado">-{{ canje.recompensa.costo_puntos }} pts ({{ canje.fecha_canje|date:"d/m/Y H:i" }})</span>
                 </div>
-            {% endif %}
-
+            {% empty %}
+                <div class="texto-estado">Todavía no has canjeado ninguna recompensa.</div>
+            {% endfor %}
         </div>
 
     </div>
 
-    <script>
-        let puntosActuales = parseInt(document.getElementById('user-points').innerText) || 450;
-
-        function realizarCanje(id, nombre, costo) {
-            if (puntosActuales >= costo) {
-                puntosActuales -= costo;
-                document.getElementById('user-points').innerText = puntosActuales;
-                alert(`¡Canje exitoso!\nHas canjeado: ${nombre}\nTus puntos restantes: ${puntosActuales} pts`);
-            } else {
-                alert("No posees suficientes puntos para realizar este canje.");
-            }
-        }
-    </script>
 </body>
 </html>

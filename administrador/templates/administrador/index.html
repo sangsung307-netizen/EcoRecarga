@@ -16,28 +16,56 @@
             color: #2D3729;
             display: flex;
             justify-content: center;
-            align-items: center;
+            align-items: flex-start;
             min-height: 100vh;
-            padding: 20px;
+            padding: 25px 15px;
         }
         .container {
             background-color: #FFFFFF;
             border: 1px solid #D5DDD0;
             border-radius: 8px;
             width: 100%;
-            max-width: 650px;
+            max-width: 820px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
             overflow: hidden;
         }
         .header {
             background-color: #2D3729;
-            padding: 20px;
+            padding: 18px 22px;
             border-bottom: 1px solid #222A1F;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
         }
         .header h1 {
-            font-size: 1.25rem;
+            font-size: 1.15rem;
             color: #FFFFFF;
             font-weight: 600;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .admin-badge {
+            color: #C8D3C2;
+            font-size: 0.85rem;
+        }
+        .btn-logout {
+            background-color: #4A7C59;
+            color: #FFFFFF;
+            text-decoration: none;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .btn-logout:hover {
+            background-color: #3D6649;
         }
         .nav-buttons {
             display: flex;
@@ -61,15 +89,22 @@
             background-color: #4A7C59;
             border-color: #4A7C59;
             color: #FFFFFF;
+            font-weight: 600;
         }
         .form-content {
             padding: 25px;
+        }
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
         }
         .form-title {
             font-size: 0.95rem;
             font-weight: bold;
             color: #4A7C59;
-            margin-bottom: 20px;
+            margin-bottom: 14px;
             letter-spacing: 0.5px;
         }
         .alert-box {
@@ -82,10 +117,11 @@
             font-size: 0.9rem;
         }
         .form-group {
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
         }
         .form-group label {
             width: 35%;
@@ -121,13 +157,13 @@
         .divider {
             border: none;
             border-top: 1px dashed #C8D3C2;
-            margin: 25px 0;
+            margin: 22px 0;
         }
         .points-summary {
             font-size: 1rem;
             font-weight: 500;
             color: #2D3729;
-            margin-bottom: 25px;
+            margin-bottom: 22px;
             text-align: left;
         }
         .points-summary strong {
@@ -149,90 +185,337 @@
         .btn-submit:hover {
             background-color: #3D6649;
         }
+        .punto-item {
+            background-color: #F9FBF7;
+            border: 1px solid #D5DDD0;
+            border-radius: 6px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-del {
+            background-color: #FFFFFF;
+            border: 1px solid #C94A4A;
+            color: #C94A4A;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .btn-del:hover {
+            background-color: #C94A4A;
+            color: #FFFFFF;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+        .stat-card {
+            background-color: #F9FBF7;
+            border: 1px solid #C8D3C2;
+            border-radius: 8px;
+            padding: 14px;
+            text-align: center;
+        }
+        .stat-card strong {
+            display: block;
+            font-size: 1.3rem;
+            color: #4A7C59;
+            margin-bottom: 4px;
+        }
+        .stat-card span {
+            font-size: 0.82rem;
+            color: #5C6B56;
+        }
+        .tabla-datos {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+            margin-bottom: 22px;
+        }
+        .tabla-datos th {
+            background-color: #2D3729;
+            color: #FFFFFF;
+            text-align: left;
+            padding: 9px 10px;
+        }
+        .tabla-datos td {
+            padding: 9px 10px;
+            border-bottom: 1px solid #E2E8DF;
+        }
+        .tabla-datos tr:nth-child(even) {
+            background-color: #F9FBF7;
+        }
     </style>
 </head>
 <body>
 
     <div class="container">
-        <!-- Cabecera -->
+        <!-- Cabecera con Usuario Admin Activo y Cerrar Sesión -->
         <div class="header">
             <h1>PANEL DE ADMINISTRADOR - EcoRecarga</h1>
+            <div class="header-right">
+                <span class="admin-badge">👤 Admin: <strong>{{ request.user.username }}</strong></span>
+                <a href="{% url 'cerrar_sesion' %}" class="btn-logout">Cerrar sesión →</a>
+            </div>
         </div>
 
         <!-- Botones de Navegación -->
         <div class="nav-buttons">
-            <button type="button" class="btn-nav active">➕ Registrar Entrega</button>
-            <button type="button" class="btn-nav">📍 Gestionar Puntos</button>
-            <button type="button" class="btn-nav">📈 Reportes</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'entrega' %}active{% endif %}" onclick="cambiarTab('tab-entrega', this)">➕ Registrar Entrega</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Gestionar Puntos</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Consulta</button>
         </div>
 
-        <!-- Formulario Principal -->
         <div class="form-content">
-            <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
-
             {% if messages %}
                 {% for message in messages %}
                     <div class="alert-box">{{ message }}</div>
                 {% endfor %}
             {% endif %}
 
-            <form method="POST" id="reciclajeForm">
-                {% csrf_token %}
+            <!-- PESTAÑA 1: REGISTRAR ENTREGA -->
+            <div id="tab-entrega" class="tab-panel {% if tab_activa == 'entrega' %}active{% endif %}">
+                <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
 
-                <!-- Campo de texto libre para ingresar el usuario/documento manualmente -->
-                <div class="form-group">
-                    <label for="usuario">Documento / Usuario:</label>
-                    <div class="input-wrapper">
-                        <input type="text" id="usuario" name="usuario" class="form-control" placeholder="Ej. 10548923-2 o usuario" required>
-                    </div>
-                </div>
+                <form method="POST" id="reciclajeForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="registrar_pesaje">
 
-                <!-- Punto de acopio desde base de datos -->
-                <div class="form-group">
-                    <label for="acopio">Punto de Acopio:</label>
-                    <div class="input-wrapper">
-                        <select id="acopio" name="punto_acopio" class="form-control">
-                            {% for p in puntos_acopio %}
-                                <option value="{{ p.id }}">{{ p.nombre }}</option>
-                            {% empty %}
-                                <option value="">Sin puntos registrados</option>
-                            {% endfor %}
-                        </select>
+                    <div class="form-group">
+                        <label for="usuario">Documento / Usuario:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="usuario" name="usuario" list="lista-ciudadanos" class="form-control" placeholder="Nombre, DUI o correo registrado" required>
+                            <datalist id="lista-ciudadanos">
+                                {% for c in ciudadanos %}
+                                    <option value="{{ c.nombre }}">{{ c.dui|default:"Sin DUI" }} — {{ c.puntos_acumulados }} pts</option>
+                                    {% if c.dui %}
+                                        <option value="{{ c.dui }}">{{ c.nombre }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </datalist>
+                        </div>
                     </div>
-                </div>
 
-                <!-- Tipo de material desde base de datos -->
-                <div class="form-group">
-                    <label for="material">Tipo de Material:</label>
-                    <div class="input-wrapper">
-                        <select id="material" name="material" class="form-control" onchange="calcularPuntos()" required>
-                            {% for m in materiales %}
-                                <option value="{{ m.id }}" data-puntos="{{ m.puntos_por_kg }}">
-                                    {{ m.nombre }} - {{ m.puntos_por_kg }} pts/kg
-                                </option>
-                            {% empty %}
-                                <option value="" data-puntos="0">Sin materiales registrados</option>
-                            {% endfor %}
-                        </select>
+                    <div class="form-group">
+                        <label for="acopio">Punto de Acopio:</label>
+                        <div class="input-wrapper">
+                            <select id="acopio" name="punto_acopio" class="form-control">
+                                {% for p in puntos_acopio %}
+                                    <option value="{{ p.id }}">{{ p.nombre }}</option>
+                                {% empty %}
+                                    <option value="">Sin puntos registrados</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
-                </div>
 
-                <div class="form-group">
-                    <label for="peso">Peso Ingresado:</label>
-                    <div class="input-wrapper">
-                        <input type="number" id="peso" name="peso" class="form-control" value="3.5" step="0.01" min="0.01" oninput="calcularPuntos()" required>
-                        <span class="unit">kg</span>
+                    <div class="form-group">
+                        <label for="material">Tipo de Material:</label>
+                        <div class="input-wrapper">
+                            <select id="material" name="material" class="form-control" onchange="calcularPuntos()" required>
+                                {% for m in materiales %}
+                                    <option value="{{ m.id }}" data-puntos="{{ m.puntos_por_kg }}">
+                                        {{ m.nombre }} - {{ m.puntos_por_kg }} pts/kg
+                                    </option>
+                                {% empty %}
+                                    <option value="" data-puntos="0">Sin materiales registrados</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
-                </div>
+
+                    <div class="form-group">
+                        <label for="peso">Peso Ingresado:</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="peso" name="peso" class="form-control" value="3.5" step="0.01" min="0.01" oninput="calcularPuntos()" required>
+                            <span class="unit">kg</span>
+                        </div>
+                    </div>
+
+                    <hr class="divider">
+
+                    <div class="points-summary">
+                        Puntos a asignar automáticamente: <strong id="totalPuntos">0 Puntos</strong>
+                    </div>
+
+                    <button type="submit" class="btn-submit">💾 Guardar y Acreditar Puntos</button>
+                </form>
+            </div>
+
+            <!-- PESTAÑA 2: GESTIONAR PUNTOS DE ACOPIO -->
+            <div id="tab-puntos" class="tab-panel {% if tab_activa == 'puntos' %}active{% endif %}">
+                <div class="form-title">AGREGAR NUEVO PUNTO DE ACOPIO:</div>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="crear_punto">
+
+                    <div class="form-group">
+                        <label for="nombre_punto">Nombre del Punto:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="nombre_punto" name="nombre" class="form-control" placeholder="Ej. Punto Ecológico Parque Central" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="direccion_punto">Dirección:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="direccion_punto" name="direccion" class="form-control" placeholder="Ej. Barrio El Centro, frente a alcaldía" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="horario_punto">Horario de Atención:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="horario_punto" name="horario" class="form-control" placeholder="Ej. Lunes a Sábado 8:00 AM - 4:00 PM" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="materiales_punto">Materiales Aceptados:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="materiales_punto" name="materiales_aceptados" class="form-control" placeholder="Ej. Plástico PET, Cartón, Aluminio" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-submit">📍 Guardar Punto de Acopio</button>
+                </form>
 
                 <hr class="divider">
+                <div class="form-title">PUNTOS DE ACOPIO REGISTRADOS ({{ puntos_acopio|length }}):</div>
 
-                <div class="points-summary">
-                    Puntos a asignar automáticamente: <strong id="totalPuntos">0 Puntos</strong>
+                {% for p in puntos_acopio %}
+                    <div class="punto-item">
+                        <div>
+                            <strong>{{ p.nombre }}</strong> — <small>{{ p.direccion }}</small><br>
+                            <small style="color:#5C6B56;">Acepta: {{ p.materiales_aceptados }} | Horario: {{ p.horario }}</small>
+                        </div>
+                        <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar este punto de acopio?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="eliminar_punto">
+                            <input type="hidden" name="punto_id" value="{{ p.id }}">
+                            <button type="submit" class="btn-del">Eliminar</button>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p style="font-size:0.9rem; color:#5C6B56;">No hay puntos de acopio registrados.</p>
+                {% endfor %}
+            </div>
+
+            <!-- PESTAÑA 3: REPORTES Y CONSULTA DE CIUDADANOS -->
+            <div id="tab-reportes" class="tab-panel {% if tab_activa == 'reportes' %}active{% endif %}">
+                <div class="form-title">RESUMEN GENERAL DEL SISTEMA:</div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <strong>{{ total_kilos }} kg</strong>
+                        <span>Total Reciclado</span>
+                    </div>
+                    <div class="stat-card">
+                        <strong>{{ total_puntos }} pts</strong>
+                        <span>Puntos Otorgados</span>
+                    </div>
+                    <div class="stat-card">
+                        <strong>{{ ciudadanos|length }}</strong>
+                        <span>Ciudadanos Activos</span>
+                    </div>
+                    <div class="stat-card">
+                        <strong>{{ total_canjes }}</strong>
+                        <span>Canjes Realizados</span>
+                    </div>
                 </div>
 
-                <button type="submit" class="btn-submit">💾 Guardar y Acreditar Puntos</button>
-            </form>
+                <div class="form-title">CONSULTA DE CIUDADANOS Y SALDOS:</div>
+                <input type="text" id="filtroCiudadanos" class="form-control" style="margin-bottom: 12px;"
+                       placeholder="🔍 Buscar ciudadano por nombre, DUI o correo..." onkeyup="filtrarTabla()">
+
+                <table class="tabla-datos" id="tablaCiudadanos">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>DUI</th>
+                            <th>Usuario / Correo</th>
+                            <th>Puntos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in ciudadanos %}
+                            <tr>
+                                <td><strong>{{ c.nombre }}</strong></td>
+                                <td>{{ c.dui|default:"—" }}</td>
+                                <td>{{ c.usuario.username|default:"—" }}</td>
+                                <td style="color:#4A7C59; font-weight:bold;">{{ c.puntos_acumulados }} pts</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4">No hay ciudadanos registrados todavía.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="form-title">ÚLTIMOS PESAJES REGISTRADOS:</div>
+                <table class="tabla-datos">
+                    <thead>
+                        <tr>
+                            <th>Ciudadano</th>
+                            <th>Punto de Acopio</th>
+                            <th>Material</th>
+                            <th>Peso</th>
+                            <th>Puntos</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reg in ultimos_pesajes %}
+                            <tr>
+                                <td>{{ reg.ciudadano.nombre }}</td>
+                                <td>{{ reg.punto_acopio.nombre|default:"—" }}</td>
+                                <td>{{ reg.material.nombre }}</td>
+                                <td>{{ reg.peso_kg }} kg</td>
+                                <td style="color:#4A7C59; font-weight:bold;">+{{ reg.puntos_otorgados }}</td>
+                                <td>{{ reg.fecha|date:"d/m/Y H:i" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6">Aún no hay pesajes registrados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="form-title">ÚLTIMOS CANJES REALIZADOS:</div>
+                <table class="tabla-datos">
+                    <thead>
+                        <tr>
+                            <th>Ciudadano</th>
+                            <th>Recompensa / Lugar</th>
+                            <th>Costo</th>
+                            <th>Fecha de Canje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for canje in ultimos_canjes %}
+                            <tr>
+                                <td>{{ canje.ciudadano.nombre }}</td>
+                                <td>{{ canje.recompensa.nombre }}</td>
+                                <td style="color:#B85D19; font-weight:bold;">-{{ canje.recompensa.costo_puntos }} pts</td>
+                                <td>{{ canje.fecha_canje|date:"d/m/Y H:i" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4">Aún no hay canjes realizados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -248,6 +531,22 @@
 
             const resultado = Math.floor(tarifa * peso);
             totalPuntosSpan.textContent = resultado + " Puntos";
+        }
+
+        function cambiarTab(tabId, btnEl) {
+            document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        function filtrarTabla() {
+            const texto = document.getElementById('filtroCiudadanos').value.toLowerCase();
+            const filas = document.querySelectorAll('#tablaCiudadanos tbody tr');
+            filas.forEach(fila => {
+                fila.style.display = fila.innerText.toLowerCase().includes(texto) ? '' : 'none';
+            });
         }
 
         window.onload = calcularPuntos;

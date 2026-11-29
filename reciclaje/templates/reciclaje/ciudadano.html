@@ -19,13 +19,14 @@
             padding: 20px;
             border-radius: 15px;
             width: 100%;
-            max-width: 600px;
+            max-width: 650px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
         }
         .cabecera {
             display: flex;
             justify-content: space-between;
-            font-size: 1.2em;
+            align-items: center;
+            font-size: 1.15em;
             margin-bottom: 15px;
             color: #2D3729;
             font-weight: 600;
@@ -53,11 +54,17 @@
             cursor: pointer;
             font-weight: 500;
             transition: background-color 0.2s, color 0.2s;
+            user-select: none;
         }
-        .boton:hover {
+        .boton:hover,
+        .boton.activo {
             background-color: #4A7C59;
             border-color: #4A7C59;
             color: #FFFFFF;
+            font-weight: 600;
+        }
+        .boton-full {
+            grid-column: span 2;
         }
         .titulo-seccion {
             color: #4A7C59;
@@ -65,8 +72,56 @@
             margin-bottom: 10px;
         }
         .punto-acopio {
-            margin-bottom: 15px;
+            margin-bottom: 12px;
             color: #2D3729;
+            background-color: #FFFFFF;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #E2E8DF;
+        }
+        .tarjeta-info {
+            display: none;
+            background-color: #F9FBF7;
+            border: 1px solid #4A7C59;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 15px;
+        }
+        .tarjeta-info.activa {
+            display: block;
+        }
+        .metricas {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .metrica-caja {
+            background: #FFFFFF;
+            border: 1px solid #C8D3C2;
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+        }
+        .pie-acciones {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px dashed #C8D3C2;
+        }
+        .btn-salir {
+            background-color: #2D3729;
+            color: #FFFFFF;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .btn-salir:hover {
+            background-color: #1F261C;
         }
     </style>
 </head>
@@ -78,31 +133,106 @@
         <span class="puntos-destacados">Puntos: [ {{ ciudadano.puntos_acumulados }} pts ] |</span>
     </div>
 
-<div class="botones">
-    <div class="boton">Ver Puntos de Reciclaje</div>
-    
-    <a href="{% url 'canje_recompensas' %}" style="text-decoration: none; color: inherit; display: block;">
-        <div class="boton">Canjear Recompensas</div>
-    </a>
-    
-    <div class="boton">Mi Impacto Ambiental</div>
-    <div class="boton">Historial de Reciclaje</div>
-</div>
-    <div class="titulo-seccion">
-        PUNTOS CERCANOS RECOMENDADOS:
-    </div>
-    <hr style="border: none; border-top: 1px dashed #C8D3C2; margin-bottom: 15px;">
+    <div class="botones">
+        <div class="boton tab-btn activo" onclick="activarTab('seccion-puntos', this)">Ver Puntos de Reciclaje</div>
 
-    {% for punto in puntos_acopio %}
-    <div class="punto-acopio">
-        - <strong>{{ punto.nombre }} ({{ punto.direccion }})</strong><br>
-        &nbsp;&nbsp;Acepta: {{ punto.materiales_aceptados }} | Horario: {{ punto.horario_atencion }}
-    </div>
-    {% empty %}
-    <div class="punto-acopio">No hay puntos de acopio registrados.</div>
-    {% endfor %}
+        <a href="{% url 'canje_recompensas' %}" style="text-decoration: none; color: inherit; display: block;">
+            <div class="boton">Canjear Recompensas</div>
+        </a>
 
+        <div class="boton tab-btn" onclick="activarTab('seccion-impacto', this)">Mi Impacto Ambiental</div>
+        <div class="boton tab-btn" onclick="activarTab('seccion-historial', this)">Historial de Reciclaje</div>
+        <div class="boton tab-btn boton-full" onclick="activarTab('seccion-perfil', this)">👤 Ver Mi Perfil</div>
+    </div>
+
+    <!-- Sección Puntos Cercanos (Activa por defecto) -->
+    <div id="seccion-puntos" class="tarjeta-info activa">
+        <div class="titulo-seccion">📍 PUNTOS CERCANOS RECOMENDADOS</div>
+        <hr style="border: none; border-top: 1px dashed #C8D3C2; margin-bottom: 12px;">
+
+        {% for punto in puntos_acopio %}
+        <div class="punto-acopio">
+            <strong>{{ punto.nombre }} ({{ punto.direccion }})</strong><br>
+            <small>Acepta: {{ punto.materiales_aceptados }} | Horario: {{ punto.horario }}</small>
+        </div>
+        {% empty %}
+        <div class="punto-acopio">No hay puntos de acopio registrados.</div>
+        {% endfor %}
+    </div>
+
+    <!-- Sección Impacto Ambiental -->
+    <div id="seccion-impacto" class="tarjeta-info">
+        <div class="titulo-seccion">🌱 MI IMPACTO AMBIENTAL</div>
+        <div class="metricas">
+            <div class="metrica-caja">
+                <strong>{{ total_kg }} kg</strong><br>
+                <small>Material reciclado acumulado</small>
+            </div>
+            <div class="metrica-caja">
+                <strong>{{ co2_ahorrado }} kg CO₂</strong><br>
+                <small>Emisiones evitadas estimadas</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sección Historial de Reciclaje y Canjes -->
+    <div id="seccion-historial" class="tarjeta-info">
+        <div class="titulo-seccion">📋 HISTORIAL DE ENTREGAS Y CANJES</div>
+        {% for item in historial_reciclaje %}
+            <div style="margin-bottom: 8px; font-size: 0.95em;">
+                ✅ <strong>+{{ item.puntos_otorgados }} pts</strong> — {{ item.peso_kg }} kg de {{ item.material.nombre }}
+                {% if item.punto_acopio %}({{ item.punto_acopio.nombre }}){% endif %}
+                <small style="color:#5C6B56;">| {{ item.fecha|date:"d/m/Y H:i" }}</small>
+            </div>
+        {% empty %}
+            <div style="font-size: 0.95em; color:#5C6B56;">Aún no tienes entregas de reciclaje registradas.</div>
+        {% endfor %}
+
+        {% if historial_canjes %}
+            <hr style="border: none; border-top: 1px dashed #C8D3C2; margin: 10px 0;">
+            {% for c in historial_canjes %}
+                <div style="margin-bottom: 6px; font-size: 0.95em;">
+                    🎁 <strong>-{{ c.recompensa.costo_puntos }} pts</strong> — Canjeaste: {{ c.recompensa.nombre }}
+                    <small style="color:#5C6B56;">| {{ c.fecha_canje|date:"d/m/Y H:i" }}</small>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Sección Perfil del Ciudadano -->
+    <div id="seccion-perfil" class="tarjeta-info">
+        <div class="titulo-seccion">👤 DATOS DE MI PERFIL</div>
+        <div style="font-size: 0.95em; line-height: 1.7;">
+            <strong>Nombre:</strong> {{ ciudadano.nombre }}<br>
+            <strong>Correo electrónico:</strong> {{ request.user.email|default:request.user.username }}<br>
+            <strong>DUI registrado:</strong> {{ ciudadano.dui|default:"No registrado" }}<br>
+            <strong>Saldo disponible:</strong> {{ ciudadano.puntos_acumulados }} puntos
+        </div>
+    </div>
+
+    <div class="pie-acciones">
+        <small style="color:#5C6B56;">EcoRecarga • Portal Ciudadano</small>
+        <a href="{% url 'cerrar_sesion' %}" class="btn-salir">Cerrar sesión →</a>
+    </div>
 </div>
+
+<script>
+    function activarTab(seccionId, botonEl) {
+        // Quitar estado activo de todos los botones
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.remove('activo');
+        });
+        // Marcar el botón seleccionado
+        botonEl.classList.add('activo');
+
+        // Ocultar todas las tarjetas
+        document.querySelectorAll('.tarjeta-info').forEach(sec => {
+            sec.classList.remove('activa');
+        });
+        // Mostrar únicamente la tarjeta correspondiente
+        document.getElementById(seccionId).classList.add('activa');
+    }
+</script>
 
 </body>
 </html>

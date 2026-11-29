@@ -1,9 +1,18 @@
+from decimal import Decimal
+from django.db.models import Sum
 from django.shortcuts import redirect, render
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from .models import Ciudadano, PuntoAcopio
+from .models import (
+    Ciudadano,
+    PuntoAcopio,
+    Material,
+    RegistroReciclaje,
+    Recompensa,
+    CanjeRecompensa,
+)
 
 
 def _es_admin(user):
@@ -18,10 +27,42 @@ def _resolver_username(identificador):
     return identificador
 
 
+def _asegurar_datos_iniciales():
+    if PuntoAcopio.objects.count() == 0:
+        PuntoAcopio.objects.create(
+            nombre='Centro de Acopio Central UGB',
+            direccion='Campus San Miguel / Ciudad Barrios',
+            horario='Lunes a Viernes 8:00 AM - 5:00 PM',
+            materiales_aceptados='Plástico PET, Aluminio, Cartón y Vidrio',
+        )
+    if Material.objects.count() == 0:
+        Material.objects.create(nombre='Plástico PET', puntos_por_kg=10)
+        Material.objects.create(nombre='Aluminio / Latas', puntos_por_kg=20)
+        Material.objects.create(nombre='Cartón y Papel', puntos_por_kg=5)
+    if Recompensa.objects.filter(disponible=True).count() == 0:
+        Recompensa.objects.create(
+            nombre='☕ Café gratis en cafetería local',
+            costo_puntos=300,
+            disponible=True,
+        )
+        Recompensa.objects.create(
+            nombre='🚌 Pasaje de autobús gratis',
+            costo_puntos=400,
+            disponible=True,
+        )
+        Recompensa.objects.create(
+            nombre='🛍️ 20% de descuento en eco-tienda',
+            costo_puntos=500,
+            disponible=True,
+        )
+
+
 @login_required(login_url='login_ciudadano')
 def vista_ciudadano(request):
     if _es_admin(request.user):
         return redirect('/administrador/')
+
+    _asegurar_datos_iniciales()
 
     ciudadano = Ciudadano.objects.filter(usuario=request.user).first()
     if ciudadano is None:
@@ -29,9 +70,27 @@ def vista_ciudadano(request):
         return redirect('login_ciudadano')
 
     puntos_acopio = PuntoAcopio.objects.all()
+    historial_reciclaje = (
+        RegistroReciclaje.objects.filter(ciudadano=ciudadano)
+        .select_related('material', 'punto_acopio')
+        .order_by('-fecha')
+    )
+    historial_canjes = (
+        CanjeRecompensa.objects.filter(ciudadano=ciudadano)
+        .select_related('recompensa')
+        .order_by('-fecha_canje')
+    )
+
+    total_kg = historial_reciclaje.aggregate(total=Sum('peso_kg'))['total'] or Decimal('0.00')
+    co2_ahorrado = round(float(total_kg) * 1.5, 2)
+
     contexto = {
         'ciudadano': ciudadano,
         'puntos_acopio': puntos_acopio,
+        'historial_reciclaje': historial_reciclaje,
+        'historial_canjes': historial_canjes,
+        'total_kg': total_kg,
+        'co2_ahorrado': co2_ahorrado,
     }
     return render(request, 'reciclaje/ciudadano.html', contexto)
 
@@ -41,8 +100,60 @@ def canje_recompensas(request):
     if _es_admin(request.user):
         return redirect('/administrador/')
 
+    _asegurar_datos_iniciales()
+
     ciudadano = Ciudadano.objects.filter(usuario=request.user).first()
-    return render(request, 'reciclaje/canje.html', {'ciudadano': ciudadano})
+    if ciudadano is None:
+        messages.error(request, 'No se encontró tu perfil de ciudadano asociado.')
+        return redirect('login_ciudadano')
+
+    if request.method == 'POST':
+        recompensa_id = request.POST.get('recompensa_id')
+        recompensa = Recompensa.objects.filter(id=recompensa_id, disponible=True).first()
+
+        if recompensa is None:
+            messages.error(request, 'La recompensa seleccionada no está disponible.')
+            return redirect('canje_recompensas')
+
+        if ciudadano.puntos_acumulados >= recompensa.costo_puntos:
+            ciudadano.puntos_acumulados -= recompensa.costo_puntos
+            ciudadano.save()
+            CanjeRecompensa.objects.create(
+                ciudadano=ciudadano,
+                recompensa=recompensa,
+            )
+            messages.success(
+                request,
+                f'¡Canje exitoso! Canjeaste "{recompensa.nombre}" (-{recompensa.costo_puntos} pts).',
+            )
+        else:
+            faltantes = recompensa.costo_puntos - ciudadano.puntos_acumulados
+            messages.error(
+                request,
+                f'Puntos insuficientes. Te faltan {faltantes} pts para "{recompensa.nombre}".',
+            )
+
+        return redirect('canje_recompensas')
+
+    recompensas_qs = Recompensa.objects.filter(disponible=True).order_by('costo_puntos')
+    recompensas = []
+    for r in recompensas_qs:
+        r.puede_canjear = ciudadano.puntos_acumulados >= r.costo_puntos
+        r.puntos_faltantes = max(0, r.costo_puntos - ciudadano.puntos_acumulados)
+        recompensas.append(r)
+
+    historial_canjes = (
+        CanjeRecompensa.objects.filter(ciudadano=ciudadano)
+        .select_related('recompensa')
+        .order_by('-fecha_canje')
+    )
+
+    contexto = {
+        'ciudadano': ciudadano,
+        'recompensas': recompensas,
+        'historial_canjes': historial_canjes,
+    }
+    return render(request, 'reciclaje/canje.html', contexto)
 
 
 def index(request):
@@ -125,7 +236,6 @@ def registro_usuario(request):
 
     return render(request, 'reciclaje/registro.html')
 
-
 def cerrar_sesion(request):
     logout(request)
-    return redirect('index')
+    return redirect('inicio')
