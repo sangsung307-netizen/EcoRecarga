@@ -72,6 +72,15 @@
             margin-bottom: 20px;
             letter-spacing: 0.5px;
         }
+        .alert-box {
+            padding: 12px 14px;
+            border-radius: 6px;
+            margin-bottom: 18px;
+            background-color: #EBF5EE;
+            border: 1px solid #4A7C59;
+            color: #2D3729;
+            font-size: 0.9rem;
+        }
         .form-group {
             margin-bottom: 18px;
             display: flex;
@@ -152,51 +161,58 @@
 
         <!-- Botones de Navegación -->
         <div class="nav-buttons">
-            <button class="btn-nav active">➕ Registrar Entrega</button>
-            <button class="btn-nav">📍 Gestionar Puntos</button>
-            <button class="btn-nav">📈 Reportes</button>
+            <button type="button" class="btn-nav active">➕ Registrar Entrega</button>
+            <button type="button" class="btn-nav">📍 Gestionar Puntos</button>
+            <button type="button" class="btn-nav">📈 Reportes</button>
         </div>
 
         <!-- Formulario Principal -->
         <div class="form-content">
             <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
 
-            <form id="reciclajeForm" onsubmit="guardarPesaje(event)">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert-box">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="POST" id="reciclajeForm">
+                {% csrf_token %}
+
                 <!-- Campo de texto libre para ingresar el usuario/documento manualmente -->
                 <div class="form-group">
                     <label for="usuario">Documento / Usuario:</label>
                     <div class="input-wrapper">
-                        <input type="text" id="usuario" class="form-control" placeholder="Ej. 10548923-2 (Carlos Pérez)" required>
+                        <input type="text" id="usuario" name="usuario" class="form-control" placeholder="Ej. 10548923-2 o usuario" required>
                     </div>
                 </div>
 
-                <!-- Punto de acopio con 3 sitios del Norte y 3 del Sur -->
+                <!-- Punto de acopio desde base de datos -->
                 <div class="form-group">
                     <label for="acopio">Punto de Acopio:</label>
                     <div class="input-wrapper">
-                        <select id="acopio" class="form-control">
-                            <optgroup label="Zona Norte">
-                                <option value="Centro de Acopio Norte Principal">Centro de Acopio Norte Principal</option>
-                                <option value="Sucursal Estadio Norte">Sucursal Estadio Norte</option>
-                                <option value="Terminal de Buses Norte">Terminal de Buses Norte</option>
-                            </optgroup>
-                            <optgroup label="Zona Sur">
-                                <option value="Centro de Acopio Sur Central">Centro de Acopio Sur Central</option>
-                                <option value="Sucursal Mercado Sur">Sucursal Mercado Sur</option>
-                                <option value="Punto Comunitario Sur San Rafael">Punto Comunitario Sur San Rafael</option>
-                            </optgroup>
+                        <select id="acopio" name="punto_acopio" class="form-control">
+                            {% for p in puntos_acopio %}
+                                <option value="{{ p.id }}">{{ p.nombre }}</option>
+                            {% empty %}
+                                <option value="">Sin puntos registrados</option>
+                            {% endfor %}
                         </select>
                     </div>
                 </div>
 
+                <!-- Tipo de material desde base de datos -->
                 <div class="form-group">
                     <label for="material">Tipo de Material:</label>
                     <div class="input-wrapper">
-                        <select id="material" class="form-control" onchange="calcularPuntos()">
-                            <option value="10">Plástico (PET) - 10 pts/kg</option>
-                            <option value="5">Vidrio - 5 pts/kg</option>
-                            <option value="8">Papel/Cartón - 8 pts/kg</option>
-                            <option value="15">Aluminio - 15 pts/kg</option>
+                        <select id="material" name="material" class="form-control" onchange="calcularPuntos()" required>
+                            {% for m in materiales %}
+                                <option value="{{ m.id }}" data-puntos="{{ m.puntos_por_kg }}">
+                                    {{ m.nombre }} - {{ m.puntos_por_kg }} pts/kg
+                                </option>
+                            {% empty %}
+                                <option value="" data-puntos="0">Sin materiales registrados</option>
+                            {% endfor %}
                         </select>
                     </div>
                 </div>
@@ -204,7 +220,7 @@
                 <div class="form-group">
                     <label for="peso">Peso Ingresado:</label>
                     <div class="input-wrapper">
-                        <input type="number" id="peso" class="form-control" value="3.5" step="0.1" min="0.1" oninput="calcularPuntos()">
+                        <input type="number" id="peso" name="peso" class="form-control" value="3.5" step="0.01" min="0.01" oninput="calcularPuntos()" required>
                         <span class="unit">kg</span>
                     </div>
                 </div>
@@ -212,7 +228,7 @@
                 <hr class="divider">
 
                 <div class="points-summary">
-                    Puntos a asignar automáticamente: <strong id="totalPuntos">35 Puntos</strong>
+                    Puntos a asignar automáticamente: <strong id="totalPuntos">0 Puntos</strong>
                 </div>
 
                 <button type="submit" class="btn-submit">💾 Guardar y Acreditar Puntos</button>
@@ -221,36 +237,19 @@
     </div>
 
     <script>
-        // Función para calcular dinámicamente los puntos
         function calcularPuntos() {
             const materialSelect = document.getElementById('material');
             const pesoInput = document.getElementById('peso');
             const totalPuntosSpan = document.getElementById('totalPuntos');
 
-            const tarifa = parseFloat(materialSelect.value) || 0;
+            const opcionSeleccionada = materialSelect.options[materialSelect.selectedIndex];
+            const tarifa = parseFloat(opcionSeleccionada?.dataset?.puntos || 0);
             const peso = parseFloat(pesoInput.value) || 0;
 
-            const resultado = Math.round(tarifa * peso);
+            const resultado = Math.floor(tarifa * peso);
             totalPuntosSpan.textContent = resultado + " Puntos";
         }
 
-        // Función que salta al guardar, mostrando el nombre/documento y detalles acreditados
-        function guardarPesaje(event) {
-            event.preventDefault(); // Evita que la página se recargue bruscamente
-            
-            const usuario = document.getElementById('usuario').value;
-            const acopio = document.getElementById('acopio').value;
-            const materialText = document.getElementById('material').options[document.getElementById('material').selectedIndex].text;
-            const peso = document.getElementById('peso').value;
-            const totalPuntos = document.getElementById('totalPuntos').textContent;
-
-            alert(`✅ ¡Puntos acreditados con éxito!\n\n• Ciudadano / Documento: ${usuario}\n• Sucursal: ${acopio}\n• Material: ${materialText}\n• Peso: ${peso} kg\n• Total Asignado: ${totalPuntos}`);
-            
-            // Opcional: limpiar el campo de usuario para el siguiente registro
-            document.getElementById('usuario').value = '';
-        }
-
-        // Calcular al cargar
         window.onload = calcularPuntos;
     </script>
 
