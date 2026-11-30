@@ -25,7 +25,7 @@
             border: 1px solid #D5DDD0;
             border-radius: 8px;
             width: 100%;
-            max-width: 850px;
+            max-width: 880px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
             overflow: hidden;
         }
@@ -69,8 +69,8 @@
         }
         .nav-buttons {
             display: flex;
-            gap: 10px;
-            padding: 15px 20px;
+            gap: 8px;
+            padding: 14px 20px;
             background-color: #EBF0E6;
             border-bottom: 1px solid #D5DDD0;
             flex-wrap: wrap;
@@ -79,9 +79,9 @@
             background-color: #FFFFFF;
             border: 1px solid #C8D3C2;
             color: #2D3729;
-            padding: 8px 14px;
+            padding: 8px 12px;
             border-radius: 6px;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             cursor: pointer;
             transition: background 0.2s, color 0.2s;
         }
@@ -189,12 +189,30 @@
             background-color: #F9FBF7;
             border: 1px solid #D5DDD0;
             border-radius: 6px;
-            padding: 12px 14px;
+            padding: 11px 14px;
             margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 10px;
+        }
+        .acciones-inline {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .btn-sec {
+            background-color: #FFFFFF;
+            border: 1px solid #4A7C59;
+            color: #4A7C59;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .btn-sec:hover {
+            background-color: #4A7C59;
+            color: #FFFFFF;
         }
         .btn-del {
             background-color: #FFFFFF;
@@ -282,7 +300,8 @@
             <button type="button" class="btn-nav {% if tab_activa == 'entrega' %}active{% endif %}" onclick="cambiarTab('tab-entrega', this)">➕ Registrar Entrega</button>
             {% if es_superadmin %}
                 <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Gestionar Puntos</button>
-                <button type="button" class="btn-nav {% if tab_activa == 'operadores' %}active{% endif %}" onclick="cambiarTab('tab-operadores', this)">🧑‍💼 Encargados de Local</button>
+                <button type="button" class="btn-nav {% if tab_activa == 'catalogo' %}active{% endif %}" onclick="cambiarTab('tab-catalogo', this)">📦 Materiales y Premios</button>
+                <button type="button" class="btn-nav {% if tab_activa == 'operadores' %}active{% endif %}" onclick="cambiarTab('tab-operadores', this)">🧑‍💼 Encargados</button>
                 <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Consulta</button>
             {% endif %}
         </div>
@@ -294,7 +313,7 @@
                 {% endfor %}
             {% endif %}
 
-            <!-- PESTAÑA 1: REGISTRAR ENTREGA (Disponible para Admin General y Encargados de Local) -->
+            <!-- PESTAÑA 1: REGISTRAR ENTREGA -->
             <div id="tab-entrega" class="tab-panel {% if tab_activa == 'entrega' %}active{% endif %}">
                 <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
 
@@ -457,7 +476,105 @@
                 {% endfor %}
             </div>
 
-            <!-- PESTAÑA 3: ENCARGADOS DE LOCAL (OPERADORES) -->
+            <!-- PESTAÑA 3: CATÁLOGO DE MATERIALES Y RECOMPENSAS -->
+            <div id="tab-catalogo" class="tab-panel {% if tab_activa == 'catalogo' %}active{% endif %}">
+                <div class="form-title">1. AGREGAR MATERIAL RECICLABLE Y TARIFA:</div>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="crear_material">
+
+                    <div class="form-group">
+                        <label for="nombre_material">Nombre del Material:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="nombre_material" name="nombre_material" class="form-control" placeholder="Ej. Vidrio Transparente o Chatarra Electrónica" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="puntos_por_kg">Puntos por Kilogramo:</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="puntos_por_kg" name="puntos_por_kg" class="form-control" min="1" placeholder="Ej. 15" required>
+                            <span class="unit">pts/kg</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-submit">♻️ Agregar Material al Sistema</button>
+                </form>
+
+                <div style="margin-top: 14px;">
+                    {% for m in materiales %}
+                        <div class="punto-item">
+                            <div>
+                                <strong>{{ m.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ m.puntos_por_kg }} pts/kg</span>
+                            </div>
+                            <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar el material {{ m.nombre }}?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="eliminar_material">
+                                <input type="hidden" name="material_id" value="{{ m.id }}">
+                                <button type="submit" class="btn-del">Eliminar</button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <hr class="divider">
+
+                <div class="form-title">2. AGREGAR RECOMPENSA / PREMIO PARA CANJE:</div>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="crear_recompensa">
+
+                    <div class="form-group">
+                        <label for="nombre_recompensa">Nombre del Premio:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="nombre_recompensa" name="nombre_recompensa" class="form-control" placeholder="Ej. 🎒 Kit escolar ecológico o 🥤 Jugo natural" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="costo_puntos">Costo en Puntos:</label>
+                        <div class="input-wrapper">
+                            <input type="number" id="costo_puntos" name="costo_puntos" class="form-control" min="1" placeholder="Ej. 250" required>
+                            <span class="unit">pts</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-submit">🎁 Agregar Recompensa al Catálogo</button>
+                </form>
+
+                <div style="margin-top: 14px;">
+                    {% for r in recompensas %}
+                        <div class="punto-item">
+                            <div>
+                                <strong>{{ r.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ r.costo_puntos }} pts</span>
+                                {% if r.disponible %}
+                                    <small style="color:#4A7C59;">(Activa en catálogo)</small>
+                                {% else %}
+                                    <small style="color:#B85D19;">(Pausada)</small>
+                                {% endif %}
+                            </div>
+                            <div class="acciones-inline">
+                                <form method="POST" style="margin:0;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="accion" value="toggle_recompensa">
+                                    <input type="hidden" name="recompensa_id" value="{{ r.id }}">
+                                    <button type="submit" class="btn-sec">{% if r.disponible %}Pausar{% else %}Activar{% endif %}</button>
+                                </form>
+                                <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar esta recompensa?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="accion" value="eliminar_recompensa">
+                                    <input type="hidden" name="recompensa_id" value="{{ r.id }}">
+                                    <button type="submit" class="btn-del">Eliminar</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- PESTAÑA 4: ENCARGADOS DE LOCAL (OPERADORES) -->
             <div id="tab-operadores" class="tab-panel {% if tab_activa == 'operadores' %}active{% endif %}">
                 <div class="form-title">CREAR ENCARGADO DE PUNTO DE ACOPIO:</div>
                 <p style="font-size:0.86rem; color:#5C6B56; margin-bottom:16px;">
@@ -478,7 +595,7 @@
                     <div class="form-group">
                         <label for="usuario_operador">Usuario de Acceso:</label>
                         <div class="input-wrapper">
-                            <input type="text" id="usuario_operador" name="usuario_operador" class="form-control" placeholder="Ej. local_ugb" required>
+                            <input type="text" id="usuario_operador" name="usuario_operador" class="form-control" placeholder="Ej. carlos_ugb" required>
                         </div>
                     </div>
 
@@ -513,7 +630,7 @@
                 {% endfor %}
             </div>
 
-            <!-- PESTAÑA 4: REPORTES Y CONSULTA DE CIUDADANOS -->
+            <!-- PESTAÑA 5: REPORTES Y CONSULTA DE CIUDADANOS -->
             <div id="tab-reportes" class="tab-panel {% if tab_activa == 'reportes' %}active{% endif %}">
                 <div class="form-title">RESUMEN GENERAL DEL SISTEMA:</div>
 
