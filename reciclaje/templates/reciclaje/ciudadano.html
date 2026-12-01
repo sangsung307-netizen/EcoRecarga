@@ -2,12 +2,14 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EcoRecarga - Vista Ciudadano</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         body {
             background-color: #F4F6F0;
             color: #2D3729;
-            font-family: Arial, sans-serif;
+            font-family: 'Segoe UI', Arial, sans-serif;
             margin: 0;
             padding: 20px;
             display: flex;
@@ -19,21 +21,101 @@
             padding: 20px;
             border-radius: 15px;
             width: 100%;
-            max-width: 650px;
+            max-width: 720px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
+            position: relative;
         }
         .cabecera {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 1.15em;
+            font-size: 1.1em;
             margin-bottom: 15px;
             color: #2D3729;
             font-weight: 600;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .cabecera-derecha {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         .puntos-destacados {
             color: #4A7C59;
             font-weight: bold;
+        }
+        .btn-campana {
+            position: relative;
+            background-color: #F9FBF7;
+            border: 1px solid #4A7C59;
+            border-radius: 8px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #2D3729;
+            transition: background-color 0.2s;
+        }
+        .btn-campana:hover {
+            background-color: #EBF5EE;
+        }
+        .badge-notif {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background-color: #C94A4A;
+            color: #FFFFFF;
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 999px;
+            display: none;
+        }
+        .panel-notificaciones {
+            display: none;
+            background-color: #FFFFFF;
+            border: 1px solid #4A7C59;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 20px rgba(45, 55, 41, 0.12);
+        }
+        .panel-notificaciones.abierto {
+            display: block;
+        }
+        .notif-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-permiso {
+            background-color: #4A7C59;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-permiso:hover {
+            background-color: #3D6649;
+        }
+        .notif-item {
+            background-color: #F9FBF7;
+            border-left: 3px solid #4A7C59;
+            padding: 8px 10px;
+            border-radius: 5px;
+            margin-bottom: 7px;
+            font-size: 0.88rem;
+            transition: opacity 0.2s;
+        }
+        .notif-item.leida {
+            opacity: 0.7;
+            border-left-color: #9AA894;
         }
         .botones {
             display: grid;
@@ -71,13 +153,98 @@
             font-weight: bold;
             margin-bottom: 10px;
         }
+        .barra-ubicacion {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            background-color: #FFFFFF;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #D5DDD0;
+        }
+        .btn-gps {
+            background-color: #4A7C59;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 13px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-gps:hover {
+            background-color: #3D6649;
+        }
+        .select-zona {
+            background-color: #F9FBF7;
+            border: 1px solid #C8D3C2;
+            border-radius: 6px;
+            padding: 7px 10px;
+            font-size: 0.83rem;
+            color: #2D3729;
+        }
+        #mapa-acopio {
+            width: 100%;
+            height: 250px;
+            border-radius: 8px;
+            border: 1px solid #C8D3C2;
+            margin-bottom: 14px;
+            z-index: 1;
+        }
+        .estado-gps {
+            font-size: 0.84rem;
+            color: #4A7C59;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
         .punto-acopio {
             margin-bottom: 12px;
             color: #2D3729;
             background-color: #FFFFFF;
-            padding: 10px 12px;
+            padding: 11px 13px;
             border-radius: 8px;
             border: 1px solid #E2E8DF;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .badge-distancia {
+            display: inline-block;
+            background-color: #EBF5EE;
+            color: #2D5A3C;
+            border: 1px solid #4A7C59;
+            font-size: 0.78rem;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 6px;
+        }
+        .acciones-punto {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .link-maps {
+            background-color: #F9FBF7;
+            border: 1px solid #4A7C59;
+            color: #4A7C59;
+            text-decoration: none;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 6px;
+            white-space: nowrap;
+            text-align: center;
+            cursor: pointer;
+        }
+        .link-maps:hover {
+            background-color: #4A7C59;
+            color: #FFFFFF;
         }
         .tarjeta-info {
             display: none;
@@ -130,7 +297,23 @@
 <div class="contenedor">
     <div class="cabecera">
         <span>| Bienvenido, {{ ciudadano.nombre }}</span>
-        <span class="puntos-destacados">Puntos: [ {{ ciudadano.puntos_acumulados }} pts ] |</span>
+        <div class="cabecera-derecha">
+            <button type="button" class="btn-campana" onclick="toggleNotificaciones()" title="Centro de Notificaciones">
+                🔔 <span id="notif-badge" class="badge-notif">0</span>
+            </button>
+            <span class="puntos-destacados">Puntos: [ {{ ciudadano.puntos_acumulados }} pts ] |</span>
+        </div>
+    </div>
+
+    <!-- Centro de Notificaciones desplegable -->
+    <div id="panel-notificaciones" class="panel-notificaciones">
+        <div class="notif-header">
+            <strong style="color:#4A7C59; font-size:0.95rem;">🔔 NOTIFICACIONES Y ALERTAS</strong>
+            <button type="button" id="btn-activar-notif" class="btn-permiso" onclick="solicitarPermisoNotificaciones()">
+                Activar alertas del navegador
+            </button>
+        </div>
+        <div id="lista-notificaciones"></div>
     </div>
 
     <div class="botones">
@@ -145,19 +328,28 @@
         <div class="boton tab-btn boton-full" onclick="activarTab('seccion-perfil', this)">👤 Ver Mi Perfil</div>
     </div>
 
-    <!-- Sección Puntos Cercanos (Activa por defecto) -->
+    <!-- Sección Puntos Cercanos con Geolocalización y Mapa -->
     <div id="seccion-puntos" class="tarjeta-info activa">
         <div class="titulo-seccion">📍 PUNTOS CERCANOS RECOMENDADOS</div>
-        <hr style="border: none; border-top: 1px dashed #C8D3C2; margin-bottom: 12px;">
 
-        {% for punto in puntos_acopio %}
-        <div class="punto-acopio">
-            <strong>{{ punto.nombre }} ({{ punto.direccion }})</strong><br>
-            <small>Acepta: {{ punto.materiales_aceptados }} | Horario: {{ punto.horario }}</small>
+        <div class="barra-ubicacion">
+            <button type="button" class="btn-gps" onclick="usarMiUbicacion()">
+                📍 Usar mi ubicación para ordenar por cercanía
+            </button>
+            <select id="select-zona-demo" class="select-zona" onchange="simularZona(this.value)">
+                <option value="">O elegir zona rápida...</option>
+                <option value="13.7669,-88.2669,Ciudad Barrios">Ubicación: Ciudad Barrios</option>
+                <option value="13.4834,-88.1833,San Miguel (UGB)">Ubicación: San Miguel (UGB)</option>
+            </select>
         </div>
-        {% empty %}
-        <div class="punto-acopio">No hay puntos de acopio registrados.</div>
-        {% endfor %}
+
+        <div id="estado-gps" class="estado-gps">
+            Mostrando mapa de sucursales activas. Pulsa "Usar mi ubicación" para calcular distancias.
+        </div>
+
+        <div id="mapa-acopio"></div>
+
+        <div id="lista-puntos-cards"></div>
     </div>
 
     <!-- Sección Impacto Ambiental -->
@@ -175,7 +367,7 @@
         </div>
     </div>
 
-    <!-- Sección Historial de Reciclaje y Canjes -->
+    <!-- Sección Historial de Reciclaje y Canjes con Cupón -->
     <div id="seccion-historial" class="tarjeta-info">
         <div class="titulo-seccion">📋 HISTORIAL DE ENTREGAS Y CANJES</div>
         {% for item in historial_reciclaje %}
@@ -191,9 +383,22 @@
         {% if historial_canjes %}
             <hr style="border: none; border-top: 1px dashed #C8D3C2; margin: 10px 0;">
             {% for c in historial_canjes %}
-                <div style="margin-bottom: 6px; font-size: 0.95em;">
-                    🎁 <strong>-{{ c.recompensa.costo_puntos }} pts</strong> — Canjeaste: {{ c.recompensa.nombre }}
-                    <small style="color:#5C6B56;">| {{ c.fecha_canje|date:"d/m/Y H:i" }}</small>
+                <div style="margin-bottom: 9px; font-size: 0.95em; line-height: 1.5;">
+                    🎁 <strong>-{{ c.recompensa.costo_puntos }} pts</strong> — {{ c.recompensa.nombre }}
+                    {% if c.recompensa.local_aliado %}
+                        <small style="color:#4A5545;">(Local: <strong>{{ c.recompensa.local_aliado }}</strong>)</small>
+                    {% endif %}
+                    <span style="background:#EBF5EE; border:1px solid #4A7C59; color:#2D5A3C; padding:1px 7px; border-radius:5px; font-weight:bold; font-size:0.85em; margin-left:4px;">
+                        🎟️ {{ c.codigo_ticket }}
+                    </span>
+                    {% if c.entregado %}
+                        <small style="color:#4A7C59; font-weight:600;">
+                            (✅ Reclamado{% if c.fecha_entrega %} el {{ c.fecha_entrega|date:"d/m/Y H:i" }}{% endif %})
+                        </small>
+                    {% else %}
+                        <small style="color:#B85D19; font-weight:600;">(⏳ Presentar código en el local)</small>
+                    {% endif %}
+                    <small style="color:#5C6B56;">| Canjeado: {{ c.fecha_canje|date:"d/m/Y H:i" }}</small>
                 </div>
             {% endfor %}
         {% endif %}
@@ -216,22 +421,294 @@
     </div>
 </div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    function activarTab(seccionId, botonEl) {
-        // Quitar estado activo de todos los botones
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.classList.remove('activo');
-        });
-        // Marcar el botón seleccionado
-        botonEl.classList.add('activo');
+    const puntosData = {{ puntos_json|safe }};
+    const recompensasDesbloqueadas = {{ recompensas_desbloqueadas_json|safe }};
+    const ciudadanoId = "{{ ciudadano.id }}";
+    const puntosActuales = {{ ciudadano.puntos_acumulados }};
+    const ultimoPesajeId = {{ ultimo_pesaje_id }};
+    const ultimoPesajePts = {{ ultimo_pesaje_pts }};
+    const ultimoPesajeMat = "{{ ultimo_pesaje_mat|escapejs }}";
 
-        // Ocultar todas las tarjetas
-        document.querySelectorAll('.tarjeta-info').forEach(sec => {
-            sec.classList.remove('activa');
-        });
-        // Mostrar únicamente la tarjeta correspondiente
+    // --- 1. GESTIÓN DE PESTAÑAS ---
+    function activarTab(seccionId, botonEl) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('activo'));
+        botonEl.classList.add('activo');
+        document.querySelectorAll('.tarjeta-info').forEach(sec => sec.classList.remove('activa'));
         document.getElementById(seccionId).classList.add('activa');
+        if (seccionId === 'seccion-puntos' && mapa) {
+            setTimeout(() => mapa.invalidateSize(), 150);
+        }
     }
+
+    // --- 2. SISTEMA DE NOTIFICACIONES (NAVEGADOR + CAMPANITA CON ESTADO LEÍDO) ---
+    let alertasActuales = [];
+
+    function obtenerIdsLeidos() {
+        try {
+            return JSON.parse(localStorage.getItem(`ecorecarga_leidas_${ciudadanoId}`) || "[]");
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function marcarTodasComoLeidas() {
+        const leidas = new Set(obtenerIdsLeidos());
+        alertasActuales.forEach(a => leidas.add(a.id));
+        const historialReciente = Array.from(leidas).slice(-40);
+        localStorage.setItem(`ecorecarga_leidas_${ciudadanoId}`, JSON.stringify(historialReciente));
+
+        const badge = document.getElementById('notif-badge');
+        badge.textContent = "0";
+        badge.style.display = "none";
+
+        document.querySelectorAll('#lista-notificaciones .notif-item').forEach(el => {
+            el.classList.add('leida');
+        });
+    }
+
+    function toggleNotificaciones() {
+        const panel = document.getElementById('panel-notificaciones');
+        panel.classList.toggle('abierto');
+        if (panel.classList.contains('abierto')) {
+            marcarTodasComoLeidas();
+        }
+    }
+
+    function actualizarEstadoBotonNotif() {
+        const btn = document.getElementById('btn-activar-notif');
+        if (!("Notification" in window)) {
+            btn.textContent = "Navegador sin soporte push";
+            btn.disabled = true;
+            return;
+        }
+        if (Notification.permission === "granted") {
+            btn.textContent = "✅ Alertas del navegador activas";
+            btn.style.backgroundColor = "#2D3729";
+        } else if (Notification.permission === "denied") {
+            btn.textContent = "🚫 Permiso bloqueado en navegador";
+        }
+    }
+
+    function solicitarPermisoNotificaciones() {
+        if (!("Notification" in window)) {
+            alert("Tu navegador no soporta notificaciones nativas.");
+            return;
+        }
+        Notification.requestPermission().then(permiso => {
+            actualizarEstadoBotonNotif();
+            if (permiso === "granted") {
+                new Notification("EcoRecarga", {
+                    body: "¡Notificaciones activadas! Te avisaremos cuando recibas puntos o desbloquees premios."
+                });
+            }
+        });
+    }
+
+    function inicializarNotificaciones() {
+        actualizarEstadoBotonNotif();
+        alertasActuales = [];
+        const clavePesaje = `ecorecarga_ultimo_pesaje_${ciudadanoId}`;
+        const pesajeVisto = parseInt(localStorage.getItem(clavePesaje) || "0", 10);
+
+        if (ultimoPesajeId > 0) {
+            alertasActuales.push({
+                id: `pesaje_${ultimoPesajeId}`,
+                html: `✅ Última acreditación: <strong>+${ultimoPesajePts} pts</strong> por entrega de ${ultimoPesajeMat}.`
+            });
+            if (ultimoPesajeId > pesajeVisto && "Notification" in window && Notification.permission === "granted") {
+                new Notification("EcoRecarga • ¡Puntos acreditados!", {
+                    body: `Recibiste +${ultimoPesajePts} puntos por reciclar ${ultimoPesajeMat}. Saldo total: ${puntosActuales} pts.`
+                });
+            }
+            localStorage.setItem(clavePesaje, String(ultimoPesajeId));
+        }
+
+        if (recompensasDesbloqueadas.length > 0) {
+            alertasActuales.push({
+                id: `premios_${puntosActuales}_${recompensasDesbloqueadas.join('|')}`,
+                html: `🎁 Tienes saldo disponible para canjear: <strong>${recompensasDesbloqueadas.join(", ")}</strong>.`
+            });
+        } else {
+            alertasActuales.push({
+                id: `saldo_${puntosActuales}`,
+                html: `🌱 Saldo actual: <strong>${puntosActuales} pts</strong>. Sigue reciclando para desbloquear recompensas.`
+            });
+        }
+
+        const leidas = obtenerIdsLeidos();
+        const noLeidas = alertasActuales.filter(a => !leidas.includes(a.id));
+        const badge = document.getElementById('notif-badge');
+
+        if (noLeidas.length > 0) {
+            badge.textContent = noLeidas.length;
+            badge.style.display = "inline-block";
+        } else {
+            badge.style.display = "none";
+        }
+
+        const contenedor = document.getElementById('lista-notificaciones');
+        contenedor.innerHTML = alertasActuales.map(a => {
+            const yaLeida = leidas.includes(a.id) ? 'leida' : '';
+            return `<div class="notif-item ${yaLeida}">${a.html}</div>`;
+        }).join('');
+    }
+
+    // --- 3. GEOLOCALIZACIÓN Y MAPA INTERACTIVO ---
+    let mapa = null;
+    let marcadorUsuario = null;
+    let capaMarcadoresPuntos = null;
+    let marcadoresPorId = {};
+
+    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
+    function iniciarMapa() {
+        const divMapa = document.getElementById('mapa-acopio');
+        if (typeof L === 'undefined') {
+            divMapa.innerHTML = '<div style="padding:20px; text-align:center; color:#5C6B56;">Mapa interactivo disponible con conexión a internet.</div>';
+            return;
+        }
+        mapa = L.map('mapa-acopio').setView([13.62, -88.22], 9);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(mapa);
+        capaMarcadoresPuntos = L.layerGroup().addTo(mapa);
+        renderizarPuntos(null, null, null);
+    }
+
+    function enfocarPuntoEnMapa(puntoId, lat, lng) {
+        if (!mapa || lat === null || lng === null) return;
+        document.getElementById('mapa-acopio').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        mapa.setView([lat, lng], 16);
+        if (marcadoresPorId[puntoId]) {
+            marcadoresPorId[puntoId].openPopup();
+        }
+    }
+
+    function renderizarPuntos(userLat, userLng, etiquetaUbicacion) {
+        let lista = puntosData.map(p => {
+            let distancia = null;
+            if (userLat !== null && p.latitud !== null && p.longitud !== null) {
+                distancia = calcularDistanciaKm(userLat, userLng, p.latitud, p.longitud);
+            }
+            return { ...p, distancia };
+        });
+
+        if (userLat !== null) {
+            lista.sort((a, b) => (a.distancia ?? 9999) - (b.distancia ?? 9999));
+        }
+
+        marcadoresPorId = {};
+        if (mapa && capaMarcadoresPuntos) {
+            capaMarcadoresPuntos.clearLayers();
+            const bounds = [];
+
+            if (marcadorUsuario) {
+                mapa.removeLayer(marcadorUsuario);
+            }
+            if (userLat !== null) {
+                marcadorUsuario = L.circleMarker([userLat, userLng], {
+                    radius: 8,
+                    color: '#1D4ED8',
+                    fillColor: '#3B82F6',
+                    fillOpacity: 0.9
+                }).addTo(mapa).bindPopup(`📍 <strong>Tu ubicación</strong> (${etiquetaUbicacion})`).openPopup();
+                bounds.push([userLat, userLng]);
+            }
+
+            lista.forEach(p => {
+                if (p.latitud !== null && p.longitud !== null) {
+                    const distTxt = p.distancia !== null ? `<br>📏 A ${p.distancia.toFixed(1)} km` : '';
+                    const marker = L.marker([p.latitud, p.longitud])
+                        .addTo(capaMarcadoresPuntos)
+                        .bindPopup(`<strong>${p.nombre}</strong><br>${p.direccion}<br><small>🕒 ${p.horario}</small>${distTxt}`);
+                    marcadoresPorId[p.id] = marker;
+                    bounds.push([p.latitud, p.longitud]);
+                }
+            });
+
+            if (bounds.length > 0) {
+                mapa.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+            }
+        }
+
+        const contenedor = document.getElementById('lista-puntos-cards');
+        if (lista.length === 0) {
+            contenedor.innerHTML = '<div class="punto-acopio">No hay puntos de acopio registrados.</div>';
+            return;
+        }
+
+        contenedor.innerHTML = lista.map((p, idx) => {
+            const badgeDist = p.distancia !== null
+                ? `<span class="badge-distancia">📏 A ${p.distancia.toFixed(1)} km ${idx === 0 ? '• Más cercano' : ''}</span>`
+                : '';
+            const urlMaps = (p.latitud !== null && p.longitud !== null)
+                ? `https://www.google.com/maps/dir/?api=1&destination=${p.latitud},${p.longitud}`
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.nombre + ' ' + p.direccion)}`;
+            const btnEnfocar = (p.latitud !== null && p.longitud !== null)
+                ? `<button type="button" class="link-maps" onclick="enfocarPuntoEnMapa(${p.id}, ${p.latitud}, ${p.longitud})">🎯 Ver en mapa</button>`
+                : '';
+
+            return `
+                <div class="punto-acopio">
+                    <div style="flex:1; min-width: 220px;">
+                        <strong>${p.nombre}</strong>${badgeDist}<br>
+                        <small style="color:#4A5545;">📍 ${p.direccion}</small><br>
+                        <small>♻️ Acepta: ${p.materiales_aceptados} | 🕒 ${p.horario}</small>
+                    </div>
+                    <div class="acciones-punto">
+                        ${btnEnfocar}
+                        <a href="${urlMaps}" target="_blank" rel="noopener" class="link-maps">🗺️ Cómo llegar</a>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function usarMiUbicacion() {
+        const estado = document.getElementById('estado-gps');
+        if (!navigator.geolocation) {
+            estado.textContent = "⚠️ Tu navegador no soporta geolocalización. Usa el selector de zona.";
+            return;
+        }
+        estado.textContent = "⏳ Solicitando permiso de ubicación al navegador...";
+        navigator.geolocation.getCurrentPosition(
+            pos => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                estado.textContent = `✅ Ubicación detectada (${lat.toFixed(4)}, ${lng.toFixed(4)}). Puntos ordenados del más cercano al más lejano:`;
+                renderizarPuntos(lat, lng, "GPS actual");
+            },
+            err => {
+                estado.textContent = "⚠️ Permiso denegado o sin GPS disponible. Puedes elegir una zona en el selector de la derecha.";
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+        );
+    }
+
+    function simularZona(valor) {
+        if (!valor) return;
+        const [latStr, lngStr, nombreZona] = valor.split(',');
+        const lat = parseFloat(latStr);
+        const lng = parseFloat(lngStr);
+        document.getElementById('estado-gps').textContent = `📍 Calculando distancias desde ${nombreZona}:`;
+        renderizarPuntos(lat, lng, nombreZona);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        inicializarNotificaciones();
+        iniciarMapa();
+    });
 </script>
 
 </body>
