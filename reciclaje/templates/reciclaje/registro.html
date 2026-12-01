@@ -28,6 +28,11 @@
             width: 100%;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
+        .brand-logo {
+            max-height: 58px;
+            width: auto;
+            object-fit: contain;
+        }
         .register-title {
             color: #2D3729;
             font-weight: 700;
@@ -55,6 +60,32 @@
             color: #2D3729;
             box-shadow: 0 0 0 0.2rem rgba(74, 124, 89, 0.2);
         }
+        .password-wrapper {
+            position: relative;
+        }
+        .password-wrapper .form-control-custom {
+            padding-right: 44px;
+        }
+        .btn-toggle-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #6B7C65;
+            padding: 4px;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .btn-toggle-pass:hover {
+            color: #2D3729;
+        }
+        .form-hint {
+            color: #6B7C65;
+            font-size: 0.8rem;
+            margin-top: 0.3rem;
+        }
         .btn-registrarse {
             background-color: #4A7C59;
             color: #FFFFFF;
@@ -65,9 +96,13 @@
             width: 100%;
             transition: background-color 0.2s;
         }
-        .btn-registrarse:hover {
+        .btn-registrarse:hover:not(:disabled) {
             background-color: #3D6749;
             color: #FFFFFF;
+        }
+        .btn-registrarse:disabled {
+            opacity: 0.75;
+            cursor: not-allowed;
         }
         .nav-text {
             color: #6B7C65;
@@ -97,7 +132,9 @@
     <div class="register-card">
         <!-- Encabezado -->
         <div class="text-center mb-4">
-            <span class="fs-2 d-block mb-1">🌱</span>
+            <img src="{% static 'logo.png' %}" alt="EcoRecarga" class="brand-logo mb-2"
+                 onerror="this.style.display='none'; document.getElementById('fallback-icon').classList.remove('d-none');">
+            <span id="fallback-icon" class="fs-2 d-none mb-1">🌱</span>
             <h1 class="h4 register-title mb-1">Crear Cuenta</h1>
             <p class="register-subtitle mb-0">Únete a EcoRecarga y comienza a ganar</p>
         </div>
@@ -110,40 +147,55 @@
             {% endfor %}
         {% endif %}
 
+        <!-- Alerta de validación local -->
+        <div id="password-error" class="alert alert-danger py-2 text-center small d-none" role="alert">
+            Las contraseñas no coinciden. Verifica ambos campos.
+        </div>
+
         <!-- Formulario -->
-        <!-- Formulario -->
-        <form method="POST">
+        <form id="register-form" method="POST">
             {% csrf_token %}
 
             <div class="mb-3">
-                <label class="form-label form-label-custom">Nombre Completo</label>
-                <input type="text" name="nombre" required
+                <label for="nombre" class="form-label form-label-custom">Nombre Completo</label>
+                <input type="text" id="nombre" name="nombre" required
                     class="form-control form-control-custom"
                     placeholder="Tu nombre">
             </div>
 
             <div class="mb-3">
-                <label class="form-label form-label-custom">Número de DUI (Opcional si eres menor de edad)</label>
-                <input type="text" name="dui" maxlength="15"
-                    class="form-control form-control-custom"
-                    placeholder="00000000-0">
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label form-label-custom">Correo Electrónico</label>
-                <input type="email" name="email" required
+                <label for="email" class="form-label form-label-custom">Correo Electrónico</label>
+                <input type="email" id="email" name="email" required
                     class="form-control form-control-custom"
                     placeholder="tucorreo@ejemplo.com">
             </div>
 
-            <div class="mb-4">
-                <label class="form-label form-label-custom">Contraseña</label>
-                <input type="password" name="password" required
-                    class="form-control form-control-custom"
-                    placeholder="••••••••">
+            <div class="mb-3">
+                <label for="password" class="form-label form-label-custom">Contraseña</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" name="password" minlength="6" required
+                        class="form-control form-control-custom"
+                        placeholder="••••••••">
+                    <button type="button" class="btn-toggle-pass" onclick="togglePassword('password', this)" aria-label="Mostrar contraseña">
+                        👁
+                    </button>
+                </div>
+                <div class="form-hint">Mínimo 6 caracteres</div>
             </div>
 
-            <button type="submit" class="btn-registrarse">
+            <div class="mb-4">
+                <label for="confirm_password" class="form-label form-label-custom">Confirmar Contraseña</label>
+                <div class="password-wrapper">
+                    <input type="password" id="confirm_password" minlength="6" required
+                        class="form-control form-control-custom"
+                        placeholder="••••••••">
+                    <button type="button" class="btn-toggle-pass" onclick="togglePassword('confirm_password', this)" aria-label="Mostrar confirmación de contraseña">
+                        👁
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" id="btn-submit" class="btn-registrarse">
                 Registrarse
             </button>
         </form>
@@ -154,6 +206,43 @@
             <p class="mb-0"><a href="{% url 'inicio' %}" class="back-link">← Volver al inicio</a></p>
         </div>
     </div>
+
+    <script>
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.textContent = '🙈';
+            } else {
+                input.type = 'password';
+                btn.textContent = '👁';
+            }
+        }
+
+        const form = document.getElementById('register-form');
+        const passwordInput = document.getElementById('password');
+        const confirmInput = document.getElementById('confirm_password');
+        const errorAlert = document.getElementById('password-error');
+        const submitBtn = document.getElementById('btn-submit');
+
+        confirmInput.addEventListener('input', () => {
+            if (!errorAlert.classList.contains('d-none') && passwordInput.value === confirmInput.value) {
+                errorAlert.classList.add('d-none');
+            }
+        });
+
+        form.addEventListener('submit', function (e) {
+            if (passwordInput.value !== confirmInput.value) {
+                e.preventDefault();
+                errorAlert.classList.remove('d-none');
+                confirmInput.focus();
+                return;
+            }
+            errorAlert.classList.add('d-none');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Creando cuenta...';
+        });
+    </script>
 
 </body>
 </html>

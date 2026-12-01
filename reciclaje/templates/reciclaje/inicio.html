@@ -29,6 +29,11 @@
             text-align: center;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
+        .brand-logo {
+            max-height: 64px;
+            width: auto;
+            object-fit: contain;
+        }
         .brand-title {
             color: #2D3729;
             font-weight: 700;
@@ -90,7 +95,9 @@
 
     <div class="welcome-card">
         <div class="mb-4">
-            <span class="fs-2 d-block mb-2">🌿</span>
+            <img src="{% static 'logo.png' %}" alt="EcoRecarga" class="brand-logo mb-2"
+                 onerror="this.style.display='none'; document.getElementById('fallback-logo').classList.remove('d-none');">
+            <span id="fallback-logo" class="fs-2 d-none mb-2">🌿</span>
             <h1 class="h3 brand-title mb-1">ECORECARGA</h1>
             <p class="brand-subtitle mb-0">"Recicla, acumula y gana por el planeta"</p>
         </div>
