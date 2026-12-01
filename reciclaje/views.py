@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from django.db.models import Sum
 from django.shortcuts import redirect, render
@@ -30,15 +31,37 @@ def _resolver_username(identificador):
 def _asegurar_datos_iniciales():
     if PuntoAcopio.objects.count() == 0:
         PuntoAcopio.objects.create(
-            nombre='Centro de Acopio Central UGB',
-            direccion='Campus San Miguel / Ciudad Barrios',
+            nombre='Centro de Acopio UGB San Miguel',
+            direccion='Campus Universitario UGB, San Miguel',
             horario='Lunes a Viernes 8:00 AM - 5:00 PM',
             materiales_aceptados='Plástico PET, Aluminio, Cartón y Vidrio',
+            latitud=13.4834,
+            longitud=-88.1833,
         )
+        PuntoAcopio.objects.create(
+            nombre='Punto Ecológico Parque Central',
+            direccion='Barrio El Centro, frente al parque central, Ciudad Barrios',
+            horario='Lunes a Sábado 8:00 AM - 4:00 PM',
+            materiales_aceptados='Plástico PET, Aluminio y Cartón',
+            latitud=13.7669,
+            longitud=-88.2669,
+        )
+    else:
+        for p in PuntoAcopio.objects.filter(latitud__isnull=True) | PuntoAcopio.objects.filter(longitud__isnull=True):
+            texto = f"{p.nombre} {p.direccion}".lower()
+            if 'barrios' in texto:
+                p.latitud = 13.7669
+                p.longitud = -88.2669
+            else:
+                p.latitud = 13.4834
+                p.longitud = -88.1833
+            p.save()
+
     if Material.objects.count() == 0:
         Material.objects.create(nombre='Plástico PET', puntos_por_kg=10)
         Material.objects.create(nombre='Aluminio / Latas', puntos_por_kg=20)
         Material.objects.create(nombre='Cartón y Papel', puntos_por_kg=5)
+
     if Recompensa.objects.filter(disponible=True).count() == 0:
         Recompensa.objects.create(
             nombre='☕ Café gratis en cafetería local',
@@ -70,6 +93,19 @@ def vista_ciudadano(request):
         return redirect('login_ciudadano')
 
     puntos_acopio = PuntoAcopio.objects.all()
+    puntos_lista = [
+        {
+            'id': p.id,
+            'nombre': p.nombre,
+            'direccion': p.direccion,
+            'horario': p.horario,
+            'materiales_aceptados': p.materiales_aceptados,
+            'latitud': p.latitud,
+            'longitud': p.longitud,
+        }
+        for p in puntos_acopio
+    ]
+
     historial_reciclaje = (
         RegistroReciclaje.objects.filter(ciudadano=ciudadano)
         .select_related('material', 'punto_acopio')
@@ -81,14 +117,26 @@ def vista_ciudadano(request):
         .order_by('-fecha_canje')
     )
 
+    recompensas_desbloqueadas = list(
+        Recompensa.objects.filter(disponible=True, costo_puntos__lte=ciudadano.puntos_acumulados)
+        .order_by('costo_puntos')
+        .values_list('nombre', flat=True)
+    )
+
+    ultimo_pesaje = historial_reciclaje.first()
     total_kg = historial_reciclaje.aggregate(total=Sum('peso_kg'))['total'] or Decimal('0.00')
     co2_ahorrado = round(float(total_kg) * 1.5, 2)
 
     contexto = {
         'ciudadano': ciudadano,
         'puntos_acopio': puntos_acopio,
+        'puntos_json': json.dumps(puntos_lista),
         'historial_reciclaje': historial_reciclaje,
         'historial_canjes': historial_canjes,
+        'recompensas_desbloqueadas_json': json.dumps(recompensas_desbloqueadas),
+        'ultimo_pesaje_id': ultimo_pesaje.id if ultimo_pesaje else 0,
+        'ultimo_pesaje_pts': ultimo_pesaje.puntos_otorgados if ultimo_pesaje else 0,
+        'ultimo_pesaje_mat': ultimo_pesaje.material.nombre if ultimo_pesaje else '',
         'total_kg': total_kg,
         'co2_ahorrado': co2_ahorrado,
     }
@@ -235,6 +283,7 @@ def registro_usuario(request):
         return redirect('login_ciudadano')
 
     return render(request, 'reciclaje/registro.html')
+
 
 def cerrar_sesion(request):
     logout(request)

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Administración - EcoRecarga</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * {
             box-sizing: border-box;
@@ -25,7 +26,7 @@
             border: 1px solid #D5DDD0;
             border-radius: 8px;
             width: 100%;
-            max-width: 880px;
+            max-width: 940px;
             box-shadow: 0 8px 24px rgba(45, 55, 41, 0.08);
             overflow: hidden;
         }
@@ -114,26 +115,39 @@
             background-color: #EBF5EE;
             border: 1px solid #4A7C59;
             color: #2D3729;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+        .alert-box.error {
+            background-color: #FDECEC;
+            border-color: #C94A4A;
+            color: #7F1D1D;
+        }
+        .alert-box.warning {
+            background-color: #FEF6E7;
+            border-color: #D97706;
+            color: #78350F;
         }
         .form-group {
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 10px;
         }
         .form-group label {
-            width: 35%;
+            width: 32%;
             font-size: 0.9rem;
             color: #2D3729;
             font-weight: 500;
+            padding-top: 9px;
         }
         .input-wrapper {
-            width: 65%;
+            width: 68%;
             display: flex;
             align-items: center;
             gap: 8px;
+            flex-wrap: wrap;
         }
         .form-control {
             width: 100%;
@@ -141,14 +155,51 @@
             border: 1px solid #C8D3C2;
             border-radius: 6px;
             color: #2D3729;
-            padding: 10px 12px;
+            padding: 9px 12px;
             font-size: 0.9rem;
+        }
+        .form-control::placeholder {
+            text-transform: none;
         }
         .form-control:focus {
             outline: none;
             border-color: #4A7C59;
             box-shadow: 0 0 0 3px rgba(74, 124, 89, 0.2);
             background-color: #FFFFFF;
+        }
+        .coord-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+        }
+        .helper-coords {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        .btn-mini {
+            background-color: #EBF5EE;
+            border: 1px solid #4A7C59;
+            color: #2D5A3C;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-mini:hover {
+            background-color: #4A7C59;
+            color: #FFFFFF;
+        }
+        #mapa-admin-picker {
+            width: 100%;
+            height: 200px;
+            border-radius: 8px;
+            border: 1px solid #C8D3C2;
+            margin-top: 6px;
+            z-index: 1;
         }
         .unit {
             font-size: 0.9rem;
@@ -175,7 +226,7 @@
             background-color: #4A7C59;
             border: 1px solid #3D6649;
             color: #ffffff;
-            padding: 12px;
+            padding: 11px;
             border-radius: 6px;
             font-size: 0.95rem;
             font-weight: 600;
@@ -185,16 +236,28 @@
         .btn-submit:hover {
             background-color: #3D6649;
         }
-        .punto-item {
+        .punto-card {
             background-color: #F9FBF7;
             border: 1px solid #D5DDD0;
             border-radius: 6px;
-            padding: 11px 14px;
+            padding: 12px 14px;
             margin-bottom: 10px;
+        }
+        .punto-top {
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 10px;
+            flex-wrap: wrap;
+        }
+        .edit-drawer {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #C8D3C2;
+        }
+        .edit-drawer.open {
+            display: block;
         }
         .acciones-inline {
             display: flex;
@@ -253,7 +316,7 @@
         .tabla-datos {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             margin-bottom: 22px;
         }
         .tabla-datos th {
@@ -269,6 +332,16 @@
         .tabla-datos tr:nth-child(even) {
             background-color: #F9FBF7;
         }
+        .badge-local {
+            display: inline-block;
+            background-color: #EBF5EE;
+            border: 1px solid #C8D3C2;
+            color: #2D5A3C;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -279,43 +352,52 @@
             <h1>
                 {% if es_superadmin %}
                     PANEL DE ADMINISTRADOR - EcoRecarga
+                {% elif tipo_operador == 'TIENDA' %}
+                    PORTAL DE TIENDA / COMERCIO ALIADO - EcoRecarga
+                {% elif tipo_operador == 'ACOPIO' %}
+                    PUNTO DE ACOPIO (PESAJE) - EcoRecarga
                 {% else %}
-                    PUNTO DE RECEPCIÓN (ENCARGADO) - EcoRecarga
+                    PUNTO DE RECEPCIÓN Y LOCAL ALIADO - EcoRecarga
                 {% endif %}
             </h1>
             <div class="header-right">
                 <span class="admin-badge">
                     {% if es_superadmin %}
                         🛡️ Admin General: <strong>{{ request.user.username }}</strong>
+                    {% elif tipo_operador == 'TIENDA' %}
+                        🏪 Comercio Aliado: <strong>{{ local_tienda|default:request.user.username }}</strong>
                     {% else %}
-                        🏪 Encargado Local: <strong>{{ request.user.username }}</strong>
+                        ♻️ Punto de Acopio: <strong>{{ request.user.first_name|default:request.user.username }}</strong>
                     {% endif %}
                 </span>
                 <a href="{% url 'cerrar_sesion' %}" class="btn-logout">Cerrar sesión →</a>
             </div>
         </div>
 
-        <!-- Botones de Navegación según Permisos -->
+        {% if es_superadmin %}
         <div class="nav-buttons">
-            <button type="button" class="btn-nav {% if tab_activa == 'entrega' %}active{% endif %}" onclick="cambiarTab('tab-entrega', this)">➕ Registrar Entrega</button>
-            {% if es_superadmin %}
-                <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Gestionar Puntos</button>
-                <button type="button" class="btn-nav {% if tab_activa == 'catalogo' %}active{% endif %}" onclick="cambiarTab('tab-catalogo', this)">📦 Materiales y Premios</button>
-                <button type="button" class="btn-nav {% if tab_activa == 'operadores' %}active{% endif %}" onclick="cambiarTab('tab-operadores', this)">🧑‍💼 Encargados</button>
-                <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Consulta</button>
-            {% endif %}
+            <button type="button" class="btn-nav {% if tab_activa == 'entrega' %}active{% endif %}" onclick="cambiarTab('tab-entrega', this)">➕ Pesajes y Cupones</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'puntos' %}active{% endif %}" onclick="cambiarTab('tab-puntos', this)">📍 Puntos de Acopio</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'catalogo' %}active{% endif %}" onclick="cambiarTab('tab-catalogo', this)">🤝 Premios y Locales</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'operadores' %}active{% endif %}" onclick="cambiarTab('tab-operadores', this)">🧑‍💼 Encargados</button>
+            <button type="button" class="btn-nav {% if tab_activa == 'reportes' %}active{% endif %}" onclick="cambiarTab('tab-reportes', this)">📈 Reportes y Auditoría</button>
         </div>
+        {% endif %}
 
         <div class="form-content">
             {% if messages %}
                 {% for message in messages %}
-                    <div class="alert-box">{{ message }}</div>
+                    <div class="alert-box {{ message.tags }}">{{ message }}</div>
                 {% endfor %}
             {% endif %}
 
-            <!-- PESTAÑA 1: REGISTRAR ENTREGA -->
+            <!-- PESTAÑA 1: OPERACIÓN DIARIA (SEGÚN ROL) -->
             <div id="tab-entrega" class="tab-panel {% if tab_activa == 'entrega' %}active{% endif %}">
-                <div class="form-title">REGISTRAR NUEVO PESAJE DE RECICLAJE:</div>
+
+                {% if puede_pesar %}
+                <div class="form-title">
+                    {% if es_superadmin %}1. REGISTRAR NUEVO PESAJE DE RECICLAJE:{% else %}REGISTRAR NUEVO PESAJE DE RECICLAJE:{% endif %}
+                </div>
 
                 <form method="POST" id="reciclajeForm">
                     {% csrf_token %}
@@ -380,10 +462,77 @@
 
                     <button type="submit" class="btn-submit">💾 Guardar y Acreditar Puntos</button>
                 </form>
+                {% endif %}
+
+                {% if puede_pesar and puede_validar_cupon %}
+                <hr class="divider">
+                {% endif %}
+
+                {% if puede_validar_cupon %}
+                <div class="form-title">
+                    {% if es_superadmin %}
+                        2. VALIDAR CUPÓN DE PREMIO (LOCAL / COMERCIO COLABORADOR):
+                    {% else %}
+                        🎟️ VERIFICAR CÓDIGO DE CUPÓN PARA {{ local_tienda|upper }}:
+                    {% endif %}
+                </div>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="validar_canje">
+
+                    <div class="form-group">
+                        <label for="codigo_canje">Código de Cupón:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="codigo_canje" name="codigo_canje" autocomplete="off"
+                                   class="form-control" placeholder="Escribe el código que muestra el cliente (Ej. ECO-3B265A)"
+                                   style="text-transform:uppercase;" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-submit" style="background-color:#2D3729; border-color:#1F261C;">
+                        🎟️ Validar Cupón y Registrar Entrega en Local
+                    </button>
+                </form>
+                {% endif %}
 
                 {% if not es_superadmin %}
+                    {% if puede_validar_cupon %}
                     <hr class="divider">
-                    <div class="form-title">TUS ÚLTIMAS ENTREGAS REGISTRADAS:</div>
+                    <div class="form-title">CUPONES VALIDADOS Y ENTREGADOS POR ESTA TIENDA:</div>
+                    <table class="tabla-datos">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Ciudadano</th>
+                                <th>Premio Entregado</th>
+                                <th>Local</th>
+                                <th>Fecha de Reclamo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in mis_canjes_validados %}
+                                <tr>
+                                    <td><strong>{{ c.codigo_ticket }}</strong></td>
+                                    <td>{{ c.ciudadano.nombre }}</td>
+                                    <td>{{ c.recompensa.nombre }}</td>
+                                    <td>{{ c.recompensa.local_aliado|default:"Comercio Aliado" }}</td>
+                                    <td style="color:#4A7C59; font-weight:bold;">
+                                        ✅ {% if c.fecha_entrega %}{{ c.fecha_entrega|date:"d/m/Y H:i" }}{% else %}Entregado{% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5">Aún no has validado cupones en este local.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% endif %}
+
+                    {% if puede_pesar %}
+                    <hr class="divider">
+                    <div class="form-title">TUS ÚLTIMAS ENTREGAS DE RECICLAJE REGISTRADAS:</div>
                     <table class="tabla-datos">
                         <thead>
                             <tr>
@@ -412,11 +561,12 @@
                             {% endfor %}
                         </tbody>
                     </table>
+                    {% endif %}
                 {% endif %}
             </div>
 
             {% if es_superadmin %}
-            <!-- PESTAÑA 2: GESTIONAR PUNTOS DE ACOPIO -->
+            <!-- PESTAÑA 2: GESTIONAR Y EDITAR PUNTOS DE ACOPIO -->
             <div id="tab-puntos" class="tab-panel {% if tab_activa == 'puntos' %}active{% endif %}">
                 <div class="form-title">AGREGAR NUEVO PUNTO DE ACOPIO:</div>
 
@@ -432,9 +582,9 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="direccion_punto">Dirección:</label>
+                        <label for="direccion_punto">Dirección Exacta:</label>
                         <div class="input-wrapper">
-                            <input type="text" id="direccion_punto" name="direccion" class="form-control" placeholder="Ej. Barrio El Centro, frente a alcaldía" required>
+                            <input type="text" id="direccion_punto" name="direccion" class="form-control" placeholder="Ej. Barrio El Centro, frente a la alcaldía, Ciudad Barrios" required>
                         </div>
                     </div>
 
@@ -452,6 +602,25 @@
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label>Ubicación en Mapa:</label>
+                        <div class="input-wrapper">
+                            <div class="coord-grid">
+                                <input type="text" id="new_lat" name="latitud" class="form-control" placeholder="Latitud (Ej. 13.7669)">
+                                <input type="text" id="new_lng" name="longitud" class="form-control" placeholder="Longitud (Ej. -88.2669)">
+                            </div>
+                            <div class="helper-coords">
+                                <button type="button" class="btn-mini" onclick="capturarGPS('new_lat', 'new_lng', true)">📍 Mi GPS actual</button>
+                                <button type="button" class="btn-mini" onclick="ponerCoords('new_lat', 'new_lng', '13.4834', '-88.1833', true)">🏫 San Miguel UGB</button>
+                                <button type="button" class="btn-mini" onclick="ponerCoords('new_lat', 'new_lng', '13.7669', '-88.2669', true)">🌳 Ciudad Barrios</button>
+                            </div>
+                            <small style="color:#5C6B56; font-size:0.79rem;">
+                                Haz clic directamente sobre el mapa o pega las coordenadas de Google Maps en Latitud:
+                            </small>
+                            <div id="mapa-admin-picker"></div>
+                        </div>
+                    </div>
+
                     <button type="submit" class="btn-submit">📍 Guardar Punto de Acopio</button>
                 </form>
 
@@ -459,24 +628,80 @@
                 <div class="form-title">PUNTOS DE ACOPIO REGISTRADOS ({{ puntos_acopio|length }}):</div>
 
                 {% for p in puntos_acopio %}
-                    <div class="punto-item">
-                        <div>
-                            <strong>{{ p.nombre }}</strong> — <small>{{ p.direccion }}</small><br>
-                            <small style="color:#5C6B56;">Acepta: {{ p.materiales_aceptados }} | Horario: {{ p.horario }}</small>
+                    <div class="punto-card">
+                        <div class="punto-top">
+                            <div>
+                                <strong>{{ p.nombre }}</strong> — <small>{{ p.direccion }}</small><br>
+                                <small style="color:#5C6B56;">
+                                    Acepta: {{ p.materiales_aceptados }} | Horario: {{ p.horario }}
+                                    {% if p.latitud and p.longitud %}
+                                        | GPS: {{ p.latitud|stringformat:".4f" }}, {{ p.longitud|stringformat:".4f" }}
+                                    {% endif %}
+                                </small>
+                            </div>
+                            <div class="acciones-inline">
+                                <button type="button" class="btn-sec" onclick="toggleEdit('edit-punto-{{ p.id }}')">✏️ Editar</button>
+                                <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar este punto de acopio?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="accion" value="eliminar_punto">
+                                    <input type="hidden" name="punto_id" value="{{ p.id }}">
+                                    <button type="submit" class="btn-del">Eliminar</button>
+                                </form>
+                            </div>
                         </div>
-                        <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar este punto de acopio?');">
-                            {% csrf_token %}
-                            <input type="hidden" name="accion" value="eliminar_punto">
-                            <input type="hidden" name="punto_id" value="{{ p.id }}">
-                            <button type="submit" class="btn-del">Eliminar</button>
-                        </form>
+
+                        <div id="edit-punto-{{ p.id }}" class="edit-drawer">
+                            <form method="POST">
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="editar_punto">
+                                <input type="hidden" name="punto_id" value="{{ p.id }}">
+
+                                <div class="form-group">
+                                    <label>Nombre:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="nombre" class="form-control" value="{{ p.nombre }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Dirección:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="direccion" class="form-control" value="{{ p.direccion }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Horario:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="horario" class="form-control" value="{{ p.horario }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Materiales:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="materiales_aceptados" class="form-control" value="{{ p.materiales_aceptados }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>GPS (Lat / Lng):</label>
+                                    <div class="input-wrapper">
+                                        <div class="coord-grid">
+                                            <input type="text" id="lat-{{ p.id }}" name="latitud" class="form-control" value="{% if p.latitud %}{{ p.latitud|stringformat:'.6f' }}{% endif %}" placeholder="Latitud">
+                                            <input type="text" id="lng-{{ p.id }}" name="longitud" class="form-control" value="{% if p.longitud %}{{ p.longitud|stringformat:'.6f' }}{% endif %}" placeholder="Longitud">
+                                        </div>
+                                        <div class="helper-coords">
+                                            <button type="button" class="btn-mini" onclick="capturarGPS('lat-{{ p.id }}', 'lng-{{ p.id }}', false)">📍 Mi GPS actual</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn-submit">💾 Guardar Cambios del Punto</button>
+                            </form>
+                        </div>
                     </div>
                 {% empty %}
                     <p style="font-size:0.9rem; color:#5C6B56;">No hay puntos de acopio registrados.</p>
                 {% endfor %}
             </div>
 
-            <!-- PESTAÑA 3: CATÁLOGO DE MATERIALES Y RECOMPENSAS -->
+            <!-- PESTAÑA 3: MATERIALES, RECOMPENSAS Y LOCALES COLABORADORES -->
             <div id="tab-catalogo" class="tab-panel {% if tab_activa == 'catalogo' %}active{% endif %}">
                 <div class="form-title">1. AGREGAR MATERIAL RECICLABLE Y TARIFA:</div>
 
@@ -504,23 +729,38 @@
 
                 <div style="margin-top: 14px;">
                     {% for m in materiales %}
-                        <div class="punto-item">
-                            <div>
-                                <strong>{{ m.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ m.puntos_por_kg }} pts/kg</span>
+                        <div class="punto-card">
+                            <div class="punto-top">
+                                <div>
+                                    <strong>{{ m.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ m.puntos_por_kg }} pts/kg</span>
+                                </div>
+                                <div class="acciones-inline">
+                                    <button type="button" class="btn-sec" onclick="toggleEdit('edit-mat-{{ m.id }}')">✏️ Editar</button>
+                                    <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar el material {{ m.nombre }}?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="eliminar_material">
+                                        <input type="hidden" name="material_id" value="{{ m.id }}">
+                                        <button type="submit" class="btn-del">Eliminar</button>
+                                    </form>
+                                </div>
                             </div>
-                            <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar el material {{ m.nombre }}?');">
-                                {% csrf_token %}
-                                <input type="hidden" name="accion" value="eliminar_material">
-                                <input type="hidden" name="material_id" value="{{ m.id }}">
-                                <button type="submit" class="btn-del">Eliminar</button>
-                            </form>
+                            <div id="edit-mat-{{ m.id }}" class="edit-drawer">
+                                <form method="POST" style="display:flex; gap:8px; flex-wrap:wrap;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="accion" value="editar_material">
+                                    <input type="hidden" name="material_id" value="{{ m.id }}">
+                                    <input type="text" name="nombre_material" class="form-control" style="flex:2; min-width:160px;" value="{{ m.nombre }}" required>
+                                    <input type="number" name="puntos_por_kg" class="form-control" style="flex:1; min-width:90px;" min="1" value="{{ m.puntos_por_kg }}" required>
+                                    <button type="submit" class="btn-sec" style="padding:8px 14px;">Guardar</button>
+                                </form>
+                            </div>
                         </div>
                     {% endfor %}
                 </div>
 
                 <hr class="divider">
 
-                <div class="form-title">2. AGREGAR RECOMPENSA / PREMIO PARA CANJE:</div>
+                <div class="form-title">2. AGREGAR RECOMPENSA Y LOCAL COLABORADOR:</div>
 
                 <form method="POST">
                     {% csrf_token %}
@@ -529,7 +769,14 @@
                     <div class="form-group">
                         <label for="nombre_recompensa">Nombre del Premio:</label>
                         <div class="input-wrapper">
-                            <input type="text" id="nombre_recompensa" name="nombre_recompensa" class="form-control" placeholder="Ej. 🎒 Kit escolar ecológico o 🥤 Jugo natural" required>
+                            <input type="text" id="nombre_recompensa" name="nombre_recompensa" class="form-control" placeholder="Ej. ☕ Café americano o 🎒 Kit escolar ecológico" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="local_aliado">Local / Comercio Aliado:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="local_aliado" name="local_aliado" class="form-control" placeholder="Ej. Cafetería UGB" required>
                         </div>
                     </div>
 
@@ -541,44 +788,86 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-submit">🎁 Agregar Recompensa al Catálogo</button>
+                    <button type="submit" class="btn-submit">🎁 Agregar Recompensa y Colaboración</button>
                 </form>
 
                 <div style="margin-top: 14px;">
                     {% for r in recompensas %}
-                        <div class="punto-item">
-                            <div>
-                                <strong>{{ r.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ r.costo_puntos }} pts</span>
-                                {% if r.disponible %}
-                                    <small style="color:#4A7C59;">(Activa en catálogo)</small>
-                                {% else %}
-                                    <small style="color:#B85D19;">(Pausada)</small>
-                                {% endif %}
+                        <div class="punto-card">
+                            <div class="punto-top">
+                                <div>
+                                    <strong>{{ r.nombre }}</strong> — <span style="color:#4A7C59; font-weight:bold;">{{ r.costo_puntos }} pts</span>
+                                    <span class="badge-local">🏪 {{ r.local_aliado|default:"Comercio Aliado" }}</span>
+                                    {% if r.disponible %}
+                                        <small style="color:#4A7C59;">(Activa)</small>
+                                    {% else %}
+                                        <small style="color:#B85D19;">(Pausada)</small>
+                                    {% endif %}
+                                </div>
+                                <div class="acciones-inline">
+                                    <button type="button" class="btn-sec" onclick="toggleEdit('edit-rec-{{ r.id }}')">✏️ Editar</button>
+                                    <form method="POST" style="margin:0;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="toggle_recompensa">
+                                        <input type="hidden" name="recompensa_id" value="{{ r.id }}">
+                                        <button type="submit" class="btn-sec">{% if r.disponible %}Pausar{% else %}Activar{% endif %}</button>
+                                    </form>
+                                    <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar esta recompensa?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="eliminar_recompensa">
+                                        <input type="hidden" name="recompensa_id" value="{{ r.id }}">
+                                        <button type="submit" class="btn-del">Eliminar</button>
+                                    </form>
+                                </div>
                             </div>
-                            <div class="acciones-inline">
-                                <form method="POST" style="margin:0;">
+                            <div id="edit-rec-{{ r.id }}" class="edit-drawer">
+                                <form method="POST" style="display:flex; gap:8px; flex-wrap:wrap;">
                                     {% csrf_token %}
-                                    <input type="hidden" name="accion" value="toggle_recompensa">
+                                    <input type="hidden" name="accion" value="editar_recompensa">
                                     <input type="hidden" name="recompensa_id" value="{{ r.id }}">
-                                    <button type="submit" class="btn-sec">{% if r.disponible %}Pausar{% else %}Activar{% endif %}</button>
-                                </form>
-                                <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar esta recompensa?');">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="accion" value="eliminar_recompensa">
-                                    <input type="hidden" name="recompensa_id" value="{{ r.id }}">
-                                    <button type="submit" class="btn-del">Eliminar</button>
+                                    <input type="text" name="nombre_recompensa" class="form-control" style="flex:2; min-width:160px;" value="{{ r.nombre }}" placeholder="Premio" required>
+                                    <input type="text" name="local_aliado" class="form-control" style="flex:2; min-width:150px;" value="{{ r.local_aliado }}" placeholder="Local colaborador" required>
+                                    <input type="number" name="costo_puntos" class="form-control" style="flex:1; min-width:85px;" min="1" value="{{ r.costo_puntos }}" required>
+                                    <button type="submit" class="btn-sec" style="padding:8px 14px;">Guardar</button>
                                 </form>
                             </div>
                         </div>
                     {% endfor %}
                 </div>
+
+                <hr class="divider">
+                <div class="form-title">3. RESUMEN DE LOCALES Y COMERCIOS COLABORADORES ({{ locales_colaboradores|length }}):</div>
+                <table class="tabla-datos">
+                    <thead>
+                        <tr>
+                            <th>Local / Comercio Colaborador</th>
+                            <th>Premios Asociados</th>
+                            <th>Canjes Totales</th>
+                            <th>Reclamados en Local</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loc in locales_colaboradores %}
+                            <tr>
+                                <td><strong>🏪 {{ loc.nombre }}</strong></td>
+                                <td>{{ loc.premios|join:", " }}</td>
+                                <td>{{ loc.total_canjes }}</td>
+                                <td style="color:#4A7C59; font-weight:bold;">{{ loc.reclamados }} entregados</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4">Aún no hay locales colaboradores registrados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
 
-            <!-- PESTAÑA 4: ENCARGADOS DE LOCAL (OPERADORES) -->
+            <!-- PESTAÑA 4: ENCARGADOS (TIENDAS Y PUNTOS DE ACOPIO) -->
             <div id="tab-operadores" class="tab-panel {% if tab_activa == 'operadores' %}active{% endif %}">
-                <div class="form-title">CREAR ENCARGADO DE PUNTO DE ACOPIO:</div>
+                <div class="form-title">CREAR CUENTA DE TIENDA ALIADA O PUNTO DE ACOPIO:</div>
                 <p style="font-size:0.86rem; color:#5C6B56; margin-bottom:16px;">
-                    Los encargados de local solo pueden registrar pesajes y acreditar puntos (sin acceso a borrar sedes ni ver reportes globales).
+                    La <strong>Tienda Aliada</strong> solo puede validar cupones pertenecientes a su propio comercio. El <strong>Punto de Acopio</strong> solo pesa material y acredita puntos.
                 </p>
 
                 <form method="POST">
@@ -586,16 +875,39 @@
                     <input type="hidden" name="accion" value="crear_operador">
 
                     <div class="form-group">
+                        <label for="rol_operador">Tipo de Cuenta:</label>
+                        <div class="input-wrapper">
+                            <select id="rol_operador" name="rol_operador" class="form-control" onchange="toggleCampoLocal()" required>
+                                <option value="TIENDA">🏪 Comercio Aliado / Tienda (Solo valida cupones de su local)</option>
+                                <option value="ACOPIO">♻️ Punto de Acopio (Solo pesa material y acredita puntos)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="grupo-local-asignado">
+                        <label for="local_asignado">Comercio Aliado Asignado:</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="local_asignado" name="local_asignado" list="lista-locales-existentes"
+                                   class="form-control" placeholder="Debe coincidir con el local del premio (Ej. Cafetería UGB)">
+                            <datalist id="lista-locales-existentes">
+                                {% for loc in locales_colaboradores %}
+                                    <option value="{{ loc.nombre }}"></option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
                         <label for="nombre_operador">Nombre del Encargado:</label>
                         <div class="input-wrapper">
-                            <input type="text" id="nombre_operador" name="nombre_operador" class="form-control" placeholder="Ej. Carlos Mendoza" required>
+                            <input type="text" id="nombre_operador" name="nombre_operador" class="form-control" placeholder="Ej. Gimene - Caja" required>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label for="usuario_operador">Usuario de Acceso:</label>
                         <div class="input-wrapper">
-                            <input type="text" id="usuario_operador" name="usuario_operador" class="form-control" placeholder="Ej. carlos_ugb" required>
+                            <input type="text" id="usuario_operador" name="usuario_operador" class="form-control" placeholder="Ej. cafeteriaUGB" required>
                         </div>
                     </div>
 
@@ -606,31 +918,88 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-submit">🧑‍💼 Registrar Encargado de Local</button>
+                    <button type="submit" class="btn-submit">🧑‍💼 Crear Cuenta de Operador</button>
                 </form>
 
                 <hr class="divider">
-                <div class="form-title">ENCARGADOS DE LOCAL ACTIVOS ({{ operadores|length }}):</div>
+                <div class="form-title">CUENTAS DE TIENDAS Y PUNTOS ACTIVOS ({{ operadores|length }}):</div>
 
                 {% for op in operadores %}
-                    <div class="punto-item">
-                        <div>
-                            <strong>{{ op.first_name|default:op.username }}</strong> — <small>Usuario: <code>{{ op.username }}</code></small><br>
-                            <small style="color:#5C6B56;">Rol: Operador de Punto de Acopio (Solo registro de pesajes)</small>
+                    <div class="punto-card">
+                        <div class="punto-top">
+                            <div>
+                                <strong>{{ op.first_name|default:op.username }}</strong> — <small>Usuario: <code>{{ op.username }}</code></small><br>
+                                <small style="color:#5C6B56;">
+                                    {% if op.last_name == 'TIENDA' %}
+                                        Rol: 🏪 Comercio Aliado — Local asignado: <strong>{{ op.email|default:op.first_name }}</strong>
+                                    {% elif op.last_name == 'ACOPIO' %}
+                                        Rol: ♻️ Punto de Acopio (Solo pesa y da puntos)
+                                    {% else %}
+                                        Rol: 🔄 Operador Mixto (Pesaje y cupones)
+                                    {% endif %}
+                                </small>
+                            </div>
+                            <div class="acciones-inline">
+                                <button type="button" class="btn-sec" onclick="toggleEdit('edit-op-{{ op.id }}')">✏️ Editar</button>
+                                <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar esta cuenta?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="accion" value="eliminar_operador">
+                                    <input type="hidden" name="operador_id" value="{{ op.id }}">
+                                    <button type="submit" class="btn-del">Eliminar</button>
+                                </form>
+                            </div>
                         </div>
-                        <form method="POST" style="margin:0;" onsubmit="return confirm('¿Eliminar este encargado de local?');">
-                            {% csrf_token %}
-                            <input type="hidden" name="accion" value="eliminar_operador">
-                            <input type="hidden" name="operador_id" value="{{ op.id }}">
-                            <button type="submit" class="btn-del">Eliminar</button>
-                        </form>
+
+                        <div id="edit-op-{{ op.id }}" class="edit-drawer">
+                            <form method="POST">
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="editar_operador">
+                                <input type="hidden" name="operador_id" value="{{ op.id }}">
+
+                                <div class="form-group">
+                                    <label>Tipo de Cuenta:</label>
+                                    <div class="input-wrapper">
+                                        <select name="rol_operador" class="form-control" required>
+                                            <option value="TIENDA" {% if op.last_name == 'TIENDA' %}selected{% endif %}>🏪 Comercio Aliado / Tienda</option>
+                                            <option value="ACOPIO" {% if op.last_name == 'ACOPIO' %}selected{% endif %}>♻️ Punto de Acopio</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Local Asignado:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="local_asignado" list="lista-locales-existentes" class="form-control"
+                                               value="{{ op.email }}" placeholder="Solo para Tienda (Ej. Cafetería UGB)">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Nombre:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="nombre_operador" class="form-control" value="{{ op.first_name }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Usuario:</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" name="usuario_operador" class="form-control" value="{{ op.username }}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Nueva Contraseña:</label>
+                                    <div class="input-wrapper">
+                                        <input type="password" name="password_operador" class="form-control" placeholder="Dejar en blanco para mantener la actual">
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn-submit">💾 Guardar Cambios de Cuenta</button>
+                            </form>
+                        </div>
                     </div>
                 {% empty %}
-                    <p style="font-size:0.9rem; color:#5C6B56;">Aún no hay encargados de local registrados.</p>
+                    <p style="font-size:0.9rem; color:#5C6B56;">Aún no hay cuentas de tienda o punto de acopio registradas.</p>
                 {% endfor %}
             </div>
 
-            <!-- PESTAÑA 5: REPORTES Y CONSULTA DE CIUDADANOS -->
+            <!-- PESTAÑA 5: REPORTES Y AUDITORÍA COMPLETA -->
             <div id="tab-reportes" class="tab-panel {% if tab_activa == 'reportes' %}active{% endif %}">
                 <div class="form-title">RESUMEN GENERAL DEL SISTEMA:</div>
 
@@ -644,14 +1013,53 @@
                         <span>Puntos Otorgados</span>
                     </div>
                     <div class="stat-card">
-                        <strong>{{ ciudadanos|length }}</strong>
-                        <span>Ciudadanos Activos</span>
+                        <strong>{{ total_canjes }}</strong>
+                        <span>Cupones Generados</span>
                     </div>
                     <div class="stat-card">
-                        <strong>{{ total_canjes }}</strong>
-                        <span>Canjes Realizados</span>
+                        <strong>{{ total_reclamados }}</strong>
+                        <span>Reclamados en Local</span>
                     </div>
                 </div>
+
+                <div class="form-title">REGISTRO DE CANJES Y RECLAMOS EN LOCALES COLABORADORES:</div>
+                <table class="tabla-datos">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Ciudadano</th>
+                            <th>Premio</th>
+                            <th>Local Colaborador</th>
+                            <th>Fecha Canje</th>
+                            <th>Registro cuando lo reclama</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for canje in ultimos_canjes %}
+                            <tr>
+                                <td><strong>{{ canje.codigo_ticket }}</strong></td>
+                                <td>{{ canje.ciudadano.nombre }}</td>
+                                <td>{{ canje.recompensa.nombre }} (-{{ canje.recompensa.costo_puntos }} pts)</td>
+                                <td><span class="badge-local">🏪 {{ canje.recompensa.local_aliado|default:"Comercio Aliado" }}</span></td>
+                                <td>{{ canje.fecha_canje|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    {% if canje.entregado %}
+                                        <span style="color:#4A7C59; font-weight:bold;">
+                                            ✅ Reclamado {% if canje.fecha_entrega %}el {{ canje.fecha_entrega|date:"d/m/Y H:i" }}{% endif %}
+                                            {% if canje.validado_por %}({{ canje.validado_por.username }}){% endif %}
+                                        </span>
+                                    {% else %}
+                                        <span style="color:#B85D19; font-weight:bold;">⏳ Pendiente de reclamar</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6">Aún no hay canjes realizados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
 
                 <div class="form-title">CONSULTA DE CIUDADANOS Y SALDOS:</div>
                 <input type="text" id="filtroCiudadanos" class="form-control" style="margin-bottom: 12px;"
@@ -713,42 +1121,21 @@
                         {% endfor %}
                     </tbody>
                 </table>
-
-                <div class="form-title">ÚLTIMOS CANJES REALIZADOS:</div>
-                <table class="tabla-datos">
-                    <thead>
-                        <tr>
-                            <th>Ciudadano</th>
-                            <th>Recompensa / Lugar</th>
-                            <th>Costo</th>
-                            <th>Fecha de Canje</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for canje in ultimos_canjes %}
-                            <tr>
-                                <td>{{ canje.ciudadano.nombre }}</td>
-                                <td>{{ canje.recompensa.nombre }}</td>
-                                <td style="color:#B85D19; font-weight:bold;">-{{ canje.recompensa.costo_puntos }} pts</td>
-                                <td>{{ canje.fecha_canje|date:"d/m/Y H:i" }}</td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="4">Aún no hay canjes realizados.</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
             </div>
             {% endif %}
         </div>
     </div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
+        let mapaAdmin = null;
+        let pinAdmin = null;
+
         function calcularPuntos() {
             const materialSelect = document.getElementById('material');
             const pesoInput = document.getElementById('peso');
             const totalPuntosSpan = document.getElementById('totalPuntos');
+            if (!materialSelect || !pesoInput || !totalPuntosSpan) return;
 
             const opcionSeleccionada = materialSelect.options[materialSelect.selectedIndex];
             const tarifa = parseFloat(opcionSeleccionada?.dataset?.puntos || 0);
@@ -758,13 +1145,108 @@
             totalPuntosSpan.textContent = resultado + " Puntos";
         }
 
+        function toggleCampoLocal() {
+            const rol = document.getElementById('rol_operador');
+            const grupo = document.getElementById('grupo-local-asignado');
+            if (!rol || !grupo) return;
+            grupo.style.display = rol.value === 'TIENDA' ? 'flex' : 'none';
+        }
+
         function cambiarTab(tabId, btnEl) {
             document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('active'));
             btnEl.classList.add('active');
 
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
+
+            if (tabId === 'tab-puntos' && mapaAdmin) {
+                setTimeout(() => mapaAdmin.invalidateSize(), 150);
+            }
         }
+
+        function toggleEdit(drawerId) {
+            document.getElementById(drawerId).classList.toggle('open');
+        }
+
+        function actualizarPinAdmin(lat, lng, hacerZoom) {
+            if (!mapaAdmin || isNaN(lat) || isNaN(lng)) return;
+            if (pinAdmin) {
+                pinAdmin.setLatLng([lat, lng]);
+            } else {
+                pinAdmin = L.marker([lat, lng]).addTo(mapaAdmin);
+            }
+            pinAdmin.bindPopup(`📍 Punto seleccionado:<br>${lat.toFixed(6)}, ${lng.toFixed(6)}`).openPopup();
+            if (hacerZoom) {
+                mapaAdmin.setView([lat, lng], 15);
+            }
+        }
+
+        function ponerCoords(latId, lngId, lat, lng, moverMapa) {
+            document.getElementById(latId).value = lat;
+            document.getElementById(lngId).value = lng;
+            if (moverMapa) {
+                actualizarPinAdmin(parseFloat(lat), parseFloat(lng), true);
+            }
+        }
+
+        function capturarGPS(latId, lngId, moverMapa) {
+            if (!navigator.geolocation) {
+                alert("Tu navegador no soporta geolocalización.");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    const lat = pos.coords.latitude.toFixed(6);
+                    const lng = pos.coords.longitude.toFixed(6);
+                    document.getElementById(latId).value = lat;
+                    document.getElementById(lngId).value = lng;
+                    if (moverMapa) {
+                        actualizarPinAdmin(parseFloat(lat), parseFloat(lng), true);
+                    }
+                },
+                () => {
+                    alert("No se pudo obtener el GPS. Haz clic directo en el mapa o usa los botones rápidos.");
+                }
+            );
+        }
+
+        function iniciarMapaAdmin() {
+            const divMapa = document.getElementById('mapa-admin-picker');
+            if (!divMapa || typeof L === 'undefined') return;
+
+            mapaAdmin = L.map('mapa-admin-picker').setView([13.62, -88.22], 9);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(mapaAdmin);
+
+            mapaAdmin.on('click', e => {
+                const lat = e.latlng.lat.toFixed(6);
+                const lng = e.latlng.lng.toFixed(6);
+                document.getElementById('new_lat').value = lat;
+                document.getElementById('new_lng').value = lng;
+                actualizarPinAdmin(parseFloat(lat), parseFloat(lng), false);
+            });
+        }
+
+        document.querySelectorAll('input[name="latitud"]').forEach(inputLat => {
+            inputLat.addEventListener('paste', e => {
+                const texto = (e.clipboardData || window.clipboardData).getData('text');
+                if (texto.includes(',')) {
+                    const partes = texto.split(',');
+                    const lat = parseFloat(partes[0]);
+                    const lng = parseFloat(partes[1]);
+                    if (partes.length === 2 && !isNaN(lat) && !isNaN(lng)) {
+                        e.preventDefault();
+                        inputLat.value = lat.toFixed(6);
+                        const inputLng = inputLat.parentElement.querySelector('input[name="longitud"]');
+                        if (inputLng) inputLng.value = lng.toFixed(6);
+                        if (inputLat.id === 'new_lat') {
+                            actualizarPinAdmin(lat, lng, true);
+                        }
+                    }
+                }
+            });
+        });
 
         function filtrarTabla() {
             const texto = document.getElementById('filtroCiudadanos').value.toLowerCase();
@@ -774,7 +1256,11 @@
             });
         }
 
-        window.onload = calcularPuntos;
+        window.addEventListener('DOMContentLoaded', () => {
+            calcularPuntos();
+            toggleCampoLocal();
+            iniciarMapaAdmin();
+        });
     </script>
 
 </body>
