@@ -65,16 +65,19 @@ def _asegurar_datos_iniciales():
     if Recompensa.objects.filter(disponible=True).count() == 0:
         Recompensa.objects.create(
             nombre='☕ Café gratis en cafetería local',
+            local_aliado='Cafetería Universitaria UGB',
             costo_puntos=300,
             disponible=True,
         )
         Recompensa.objects.create(
             nombre='🚌 Pasaje de autobús gratis',
+            local_aliado='Transporte Urbano San Miguel',
             costo_puntos=400,
             disponible=True,
         )
         Recompensa.objects.create(
             nombre='🛍️ 20% de descuento en eco-tienda',
+            local_aliado='Eco-Tienda Verde El Centro',
             costo_puntos=500,
             disponible=True,
         )
@@ -166,13 +169,15 @@ def canje_recompensas(request):
         if ciudadano.puntos_acumulados >= recompensa.costo_puntos:
             ciudadano.puntos_acumulados -= recompensa.costo_puntos
             ciudadano.save()
-            CanjeRecompensa.objects.create(
+            nuevo_canje = CanjeRecompensa.objects.create(
                 ciudadano=ciudadano,
                 recompensa=recompensa,
             )
+            local_txt = f" en {recompensa.local_aliado}" if recompensa.local_aliado else ""
             messages.success(
                 request,
-                f'¡Canje exitoso! Canjeaste "{recompensa.nombre}" (-{recompensa.costo_puntos} pts).',
+                f'¡Canje exitoso! Canjeaste "{recompensa.nombre}"{local_txt} (-{recompensa.costo_puntos} pts). '
+                f'Tu código de cupón para reclamarlo es: {nuevo_canje.codigo_ticket}',
             )
         else:
             faltantes = recompensa.costo_puntos - ciudadano.puntos_acumulados

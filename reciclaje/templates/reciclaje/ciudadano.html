@@ -579,8 +579,8 @@
             return;
         }
         mapa = L.map('mapa-acopio').setView([13.62, -88.22], 9);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap'
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles © Esri'
         }).addTo(mapa);
         capaMarcadoresPuntos = L.layerGroup().addTo(mapa);
         renderizarPuntos(null, null, null);

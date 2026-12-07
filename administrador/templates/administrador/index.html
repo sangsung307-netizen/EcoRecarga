@@ -367,7 +367,7 @@
                     {% elif tipo_operador == 'TIENDA' %}
                         🏪 Comercio Aliado: <strong>{{ local_tienda|default:request.user.username }}</strong>
                     {% else %}
-                        ♻️ Punto de Acopio: <strong>{{ request.user.first_name|default:request.user.username }}</strong>
+                        ♻️ Punto de Acopio: <strong>{{ punto_asignado|default:request.user.first_name|default:request.user.username }}</strong>
                     {% endif %}
                 </span>
                 <a href="{% url 'cerrar_sesion' %}" class="btn-logout">Cerrar sesión →</a>
@@ -423,7 +423,7 @@
                         <div class="input-wrapper">
                             <select id="acopio" name="punto_acopio" class="form-control">
                                 {% for p in puntos_acopio %}
-                                    <option value="{{ p.id }}">{{ p.nombre }}</option>
+                                    <option value="{{ p.id }}" {% if p.nombre == punto_asignado %}selected{% endif %}>{{ p.nombre }}</option>
                                 {% empty %}
                                     <option value="">Sin puntos registrados</option>
                                 {% endfor %}
@@ -867,7 +867,7 @@
             <div id="tab-operadores" class="tab-panel {% if tab_activa == 'operadores' %}active{% endif %}">
                 <div class="form-title">CREAR CUENTA DE TIENDA ALIADA O PUNTO DE ACOPIO:</div>
                 <p style="font-size:0.86rem; color:#5C6B56; margin-bottom:16px;">
-                    La <strong>Tienda Aliada</strong> solo puede validar cupones pertenecientes a su propio comercio. El <strong>Punto de Acopio</strong> solo pesa material y acredita puntos.
+                    La <strong>Tienda Aliada</strong> solo puede validar cupones pertenecientes a su propio comercio. El <strong>Punto de Acopio</strong> solo pesa material y acredita puntos en su sede.
                 </p>
 
                 <form method="POST">
@@ -894,6 +894,18 @@
                                     <option value="{{ loc.nombre }}"></option>
                                 {% endfor %}
                             </datalist>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="grupo-punto-asignado" style="display:none;">
+                        <label for="punto_asignado">Punto de Acopio Asignado:</label>
+                        <div class="input-wrapper">
+                            <select id="punto_asignado" name="punto_asignado" class="form-control">
+                                <option value="">-- Selecciona un Punto de Acopio --</option>
+                                {% for p in puntos_acopio %}
+                                    <option value="{{ p.nombre }}">{{ p.nombre }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                     </div>
 
@@ -933,7 +945,7 @@
                                     {% if op.last_name == 'TIENDA' %}
                                         Rol: 🏪 Comercio Aliado — Local asignado: <strong>{{ op.email|default:op.first_name }}</strong>
                                     {% elif op.last_name == 'ACOPIO' %}
-                                        Rol: ♻️ Punto de Acopio (Solo pesa y da puntos)
+                                        Rol: ♻️ Punto de Acopio — Sede asignada: <strong>{{ op.email|default:"Sin sede asignada" }}</strong>
                                     {% else %}
                                         Rol: 🔄 Operador Mixto (Pesaje y cupones)
                                     {% endif %}
@@ -959,17 +971,28 @@
                                 <div class="form-group">
                                     <label>Tipo de Cuenta:</label>
                                     <div class="input-wrapper">
-                                        <select name="rol_operador" class="form-control" required>
+                                        <select name="rol_operador" class="form-control" onchange="toggleEditLocal({{ op.id }}, this.value)" required>
                                             <option value="TIENDA" {% if op.last_name == 'TIENDA' %}selected{% endif %}>🏪 Comercio Aliado / Tienda</option>
                                             <option value="ACOPIO" {% if op.last_name == 'ACOPIO' %}selected{% endif %}>♻️ Punto de Acopio</option>
                                         </select>
                                     </div>
                                 </div>
-                                <div class="form-group">
+                                <div class="form-group" id="edit-local-{{ op.id }}" style="{% if op.last_name == 'ACOPIO' %}display:none;{% endif %}">
                                     <label>Local Asignado:</label>
                                     <div class="input-wrapper">
                                         <input type="text" name="local_asignado" list="lista-locales-existentes" class="form-control"
-                                               value="{{ op.email }}" placeholder="Solo para Tienda (Ej. Cafetería UGB)">
+                                               value="{% if op.last_name == 'TIENDA' %}{{ op.email }}{% endif %}" placeholder="Ej. Cafetería UGB">
+                                    </div>
+                                </div>
+                                <div class="form-group" id="edit-punto-{{ op.id }}" style="{% if op.last_name != 'ACOPIO' %}display:none;{% endif %}">
+                                    <label>Punto Asignado:</label>
+                                    <div class="input-wrapper">
+                                        <select name="punto_asignado" class="form-control">
+                                            <option value="">-- Selecciona un Punto de Acopio --</option>
+                                            {% for p in puntos_acopio %}
+                                                <option value="{{ p.nombre }}" {% if p.nombre == op.email %}selected{% endif %}>{{ p.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -1147,9 +1170,18 @@
 
         function toggleCampoLocal() {
             const rol = document.getElementById('rol_operador');
-            const grupo = document.getElementById('grupo-local-asignado');
-            if (!rol || !grupo) return;
-            grupo.style.display = rol.value === 'TIENDA' ? 'flex' : 'none';
+            const grupoLocal = document.getElementById('grupo-local-asignado');
+            const grupoPunto = document.getElementById('grupo-punto-asignado');
+            if (!rol) return;
+            if (grupoLocal) grupoLocal.style.display = rol.value === 'TIENDA' ? 'flex' : 'none';
+            if (grupoPunto) grupoPunto.style.display = rol.value === 'ACOPIO' ? 'flex' : 'none';
+        }
+
+        function toggleEditLocal(opId, rolValor) {
+            const divLocal = document.getElementById('edit-local-' + opId);
+            const divPunto = document.getElementById('edit-punto-' + opId);
+            if (divLocal) divLocal.style.display = rolValor === 'TIENDA' ? 'flex' : 'none';
+            if (divPunto) divPunto.style.display = rolValor === 'ACOPIO' ? 'flex' : 'none';
         }
 
         function cambiarTab(tabId, btnEl) {
@@ -1215,9 +1247,9 @@
             if (!divMapa || typeof L === 'undefined') return;
 
             mapaAdmin = L.map('mapa-admin-picker').setView([13.62, -88.22], 9);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap'
-            }).addTo(mapaAdmin);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                            attribution: 'Tiles © Esri'
+            }).addTo(mapaAdmin);    
 
             mapaAdmin.on('click', e => {
                 const lat = e.latlng.lat.toFixed(6);

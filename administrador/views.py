@@ -34,13 +34,14 @@ def panel_admin(request):
     es_superadmin = request.user.is_superuser
     tipo_operador = (request.user.last_name or "").strip().upper()
     local_tienda = (request.user.email or request.user.first_name or "").strip() if tipo_operador == "TIENDA" else ""
+    punto_asignado = (request.user.email or "").strip() if tipo_operador == "ACOPIO" else ""
     puede_pesar = es_superadmin or tipo_operador in ("ACOPIO", "")
     puede_validar_cupon = es_superadmin or tipo_operador in ("TIENDA", "")
 
     if request.method == "POST":
         accion = request.POST.get("accion", "registrar_pesaje")
 
-       # 0. Validar cupón de canje en tienda / comercio colaborador
+        # 0. Validar cupón de canje en tienda / comercio colaborador
         if accion == "validar_canje":
             if not puede_validar_cupon:
                 messages.error(request, "Tu cuenta es de Punto de Acopio; no tiene permisos para validar cupones de tienda.")
@@ -68,7 +69,7 @@ def panel_admin(request):
                     if tipo_operador == "TIENDA" and local_tienda and local_premio.lower() != local_tienda.lower():
                         messages.error(
                             request,
-                            f'"❌ CUPÓN DE OTRO COMERCIO" '
+                            f'❌ CUPÓN DE OTRO COMERCIO: El premio "{canje.recompensa.nombre}" corresponde a "{local_premio}" '
                             f'y no puede canjearse en "{local_tienda}".',
                         )
                     elif canje.entregado:
@@ -279,15 +280,20 @@ def panel_admin(request):
             usuario_op = request.POST.get("usuario_operador", "").strip()
             password_op = request.POST.get("password_operador", "")
             rol_op = request.POST.get("rol_operador", "TIENDA").strip().upper()
-            local_asignado = request.POST.get("local_asignado", "").strip() if rol_op == "TIENDA" else ""
+            local_asignado = request.POST.get("local_asignado", "").strip()
+            punto_op = request.POST.get("punto_asignado", "").strip()
 
             if rol_op not in ("TIENDA", "ACOPIO"):
                 rol_op = "TIENDA"
+
+            destino_asignado = local_asignado if rol_op == "TIENDA" else punto_op
 
             if not nombre_op or not usuario_op or not password_op:
                 messages.error(request, "Completa nombre, usuario y contraseña.")
             elif rol_op == "TIENDA" and not local_asignado:
                 messages.error(request, "Indica el Comercio Aliado asignado a esta cuenta de tienda.")
+            elif rol_op == "ACOPIO" and not punto_op:
+                messages.error(request, "Selecciona el Punto de Acopio asignado a esta cuenta.")
             elif User.objects.filter(username__iexact=usuario_op).exists():
                 messages.error(request, "Ese usuario ya existe. Elige otro identificador.")
             else:
@@ -295,12 +301,12 @@ def panel_admin(request):
                     username=usuario_op,
                     first_name=nombre_op,
                     last_name=rol_op,
-                    email=local_asignado,
+                    email=destino_asignado,
                     password=password_op,
                     is_staff=True,
                     is_superuser=False,
                 )
-                etiqueta_rol = f"Tienda ({local_asignado})" if rol_op == "TIENDA" else "Punto de Acopio"
+                etiqueta_rol = f"Tienda ({destino_asignado})" if rol_op == "TIENDA" else f"Punto de Acopio ({destino_asignado})"
                 messages.success(
                     request,
                     f"Cuenta de {etiqueta_rol} '{nombre_op}' (usuario: {usuario_op}) creada correctamente.",
@@ -316,23 +322,28 @@ def panel_admin(request):
                 nombre_op = request.POST.get("nombre_operador", "").strip()
                 usuario_op = request.POST.get("usuario_operador", "").strip()
                 rol_op = request.POST.get("rol_operador", "TIENDA").strip().upper()
-                local_asignado = request.POST.get("local_asignado", "").strip() if rol_op == "TIENDA" else ""
+                local_asignado = request.POST.get("local_asignado", "").strip()
+                punto_op = request.POST.get("punto_asignado", "").strip()
                 nueva_pass = request.POST.get("password_operador", "").strip()
 
                 if rol_op not in ("TIENDA", "ACOPIO"):
                     rol_op = "TIENDA"
 
+                destino_asignado = local_asignado if rol_op == "TIENDA" else punto_op
+
                 if not nombre_op or not usuario_op:
                     messages.error(request, "El nombre y usuario del encargado no pueden quedar vacíos.")
                 elif rol_op == "TIENDA" and not local_asignado:
                     messages.error(request, "Indica el Comercio Aliado asignado para esta cuenta de tienda.")
+                elif rol_op == "ACOPIO" and not punto_op:
+                    messages.error(request, "Selecciona el Punto de Acopio asignado para esta cuenta.")
                 elif User.objects.filter(username__iexact=usuario_op).exclude(pk=op.pk).exists():
                     messages.error(request, "Ese usuario ya está en uso por otra cuenta.")
                 else:
                     op.first_name = nombre_op
                     op.username = usuario_op
                     op.last_name = rol_op
-                    op.email = local_asignado
+                    op.email = destino_asignado
                     if nueva_pass:
                         op.set_password(nueva_pass)
                     op.save()
@@ -476,6 +487,7 @@ def panel_admin(request):
             "es_superadmin": es_superadmin,
             "tipo_operador": tipo_operador,
             "local_tienda": local_tienda,
+            "punto_asignado": punto_asignado,
             "puede_pesar": puede_pesar,
             "puede_validar_cupon": puede_validar_cupon,
             "puntos_acopio": puntos_acopio,
